@@ -3,12 +3,8 @@ import Navbar from "../../navbar/Navbar.jsx";
 import "../../styles/Login.css";
 import "../../styles/hsu.css";
 import { createAppointment } from "../../services/appointments.js";
+import { Stethoscope, BadgeCheck } from "lucide-react";
 
-import {
-  Stethoscope,
-  HeartPulse,
-  BadgeCheck,
-} from "lucide-react";
 const services = [
   {
     id: "freshmen",
@@ -34,16 +30,12 @@ const services = [
 ];
 
 const timeSlots = [];
-
 for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
   const hour = Math.floor(minutes / 60);
   const minute = minutes % 60;
   const period = hour >= 12 ? "PM" : "AM";
   const displayHour = hour % 12 || 12;
-
-  timeSlots.push(
-    `${displayHour}:${String(minute).padStart(2, "0")} ${period}`
-  );
+  timeSlots.push(`${displayHour}:${String(minute).padStart(2, "0")} ${period}`);
 }
 
 function formatDate(date) {
@@ -63,10 +55,7 @@ function getDateKey(date) {
 }
 
 function Calendar({ selectedDate, onSelectDate }) {
-  const [visibleMonth, setVisibleMonth] = useState(
-    new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
-  );
-
+  const [visibleMonth, setVisibleMonth] = useState(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -87,59 +76,21 @@ function Calendar({ selectedDate, onSelectDate }) {
   return (
     <div className="hsu-calendar">
       <div className="hsu-calendar-header">
-        <button
-          type="button"
-          onClick={() => changeMonth(-1)}
-          disabled={
-            year === today.getFullYear() &&
-            month === today.getMonth()
-          }
-          aria-label="Previous month"
-        >
-          ‹
-        </button>
-
-        <h3>
-          {visibleMonth.toLocaleDateString("en-US", {
-            month: "long",
-            year: "numeric",
-          })}
-        </h3>
-
-        <button
-          type="button"
-          onClick={() => changeMonth(1)}
-          aria-label="Next month"
-        >
-          ›
-        </button>
+        <button type="button" onClick={() => changeMonth(-1)} disabled={year === today.getFullYear() && month === today.getMonth()} aria-label="Previous month">‹</button>
+        <h3>{visibleMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h3>
+        <button type="button" onClick={() => changeMonth(1)} aria-label="Next month">›</button>
       </div>
-
       <div className="hsu-weekdays">
-        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
-          <span key={`${day}-${index}`}>{day}</span>
-        ))}
+        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
       </div>
-
       <div className="hsu-calendar-days">
         {days.map((day, index) => {
-          if (!day) {
-            return <span key={`empty-${index}`} />;
-          }
-
+          if (!day) return <span key={`empty-${index}`} />;
           const date = new Date(year, month, day);
           const disabled = date < today;
-          const selected =
-            getDateKey(date) === getDateKey(selectedDate);
-
+          const selected = getDateKey(date) === getDateKey(selectedDate);
           return (
-            <button
-              key={day}
-              type="button"
-              disabled={disabled}
-              className={selected ? "selected" : ""}
-              onClick={() => onSelectDate(date)}
-            >
+            <button key={day} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>
               {day}
             </button>
           );
@@ -148,7 +99,6 @@ function Calendar({ selectedDate, onSelectDate }) {
     </div>
   );
 }
-
 export default function Hsu() {
   const [step, setStep] = useState("services");
   const [selectedService, setSelectedService] = useState(null);
@@ -172,8 +122,6 @@ export default function Hsu() {
     course: "",
   });
 
-  const [ticketNumber, setTicketNumber] = useState("");
-
   const selectedDateLabel = useMemo(
     () => formatDate(selectedDate),
     [selectedDate]
@@ -188,14 +136,13 @@ export default function Hsu() {
 
   function updateForm(event) {
     const { name, value } = event.target;
-
     setForm((previous) => ({
       ...previous,
       [name]: value,
     }));
   }
 
-   async function confirmAppointment(event) {
+  async function confirmAppointment(event) {
     event.preventDefault();
 
     const requiredFields = [
@@ -219,51 +166,27 @@ export default function Hsu() {
     }
 
     try {
-      // Map frontend category title cleanly to match your custom 3-letter abbreviation dictionaries (MAF, DEF, MDC)
       const serviceTitle = selectedService.title;
+      const formattedDateString = getDateKey(selectedDate);
 
+      // Connects directly to our live, working appointments routing pipeline
       const appointment = await createAppointment({
         officeCode: "HSU",
         service: serviceTitle,
-        date: selectedDate.toISOString().split('T')[0], // Parse visual object state back into clean 'YYYY-MM-DD' text columns strings
+        date: formattedDateString,
         time: selectedTime,
         student: {
-          name: form.fullName,
-          program: form.course
+          name: form.fullName.trim(),
+          program: form.course.trim()
         },
         feeText: "No payment required"
       });
 
-      // Force view redirect instantly loading values securely from active session states!
+      // Redirect securely to your ticket layout page loading the real live data parameters
       window.location.href = `/ticket?id=${encodeURIComponent(appointment.id)}&service=${encodeURIComponent(serviceTitle)}`;
     } catch (err) {
       alert("Server Write Exception: " + err.message);
     }
-  }
-
-  function startOver() {
-    setStep("services");
-    setSelectedService(null);
-    setSelectedTime("");
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    setSelectedDate(today);
-
-    setTicketNumber("");
-
-    setForm({
-      fullName: "",
-      phone: "",
-      email: "",
-      comments: "",
-      studentNumber: "",
-      lastName: "",
-      firstName: "",
-      course: "",
-    });
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -275,24 +198,15 @@ export default function Hsu() {
           <header className="hsu-page-heading">
             <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
             <h1>Health Services Unit (HSU)</h1>
-            <p>
-              Schedule your medical and dental appointments
-              through the Health Services Unit.
-            </p>
+            <p>Schedule your medical and dental appointments through the Health Services Unit.</p>
           </header>
         )}
 
-        {/* SERVICE SELECTION */}
+        {/* SERVICE SELECTION STEP */}
         {step === "services" && (
           <>
             <div className="hsu-step-heading">
-              <button
-                type="button"
-                className="hsu-back-button"
-                onClick={() => window.history.back()}
-              >
-                ‹
-              </button>
+              <button type="button" className="hsu-back-button" onClick={() => window.history.back()}>‹</button>
               <h2>Select a service</h2>
             </div>
 
@@ -309,289 +223,132 @@ export default function Hsu() {
                   {services
                     .filter((service) => service.category === category)
                     .map((service) => (
-                      
-<button
-  type="button"
-  className="hsu-service-option"
-  key={service.id}
-  onClick={() => chooseService(service)}
->
-  <span className="hsu-service-icon" aria-hidden="true">
-    {service.id === "dental" ? (
-      <BadgeCheck size={20} strokeWidth={1.8} />
-    ) : (
-      <Stethoscope size={20} strokeWidth={1.8} />
-    )}
-  </span>
+                      <button type="button" className="hsu-service-option" key={service.id} onClick={() => chooseService(service)}>
+                        <span className="hsu-service-icon" aria-hidden="true">
+                          {service.id === "dental" ? (
+                            <BadgeCheck size={20} strokeWidth={1.8} />
+                          ) : (
+                            <Stethoscope size={20} strokeWidth={1.8} />
+                          )}
+                        </span>
 
-  <span className="hsu-service-copy">
-    <strong>{service.title}</strong>
-    <small>{service.description}</small>
-  </span>
+                        <span className="hsu-service-copy">
+                          <strong>{service.title}</strong>
+                          <small>{service.duration} mins · Free</small>
+                        </span>
 
-  <span className="hsu-service-arrow">›</span>
-</button>
-
+                        <span className="hsu-service-arrow">›</span>
+                      </button>
                     ))}
                 </div>
               ))}
             </section>
           </>
         )}
-
-        {/* DETAILS AND SCHEDULING ON ONE PAGE */}
-        {step === "booking" && selectedService && (
+         {step === "booking" && selectedService && (
           <>
             <div className="hsu-step-heading">
-              <button
-                type="button"
-                className="hsu-back-button"
-                onClick={() => setStep("services")}
-              >
-                ‹
-              </button>
+              <button type="button" className="hsu-back-button" onClick={() => setStep("services")}>‹</button>
               <h2>Complete your appointment</h2>
             </div>
 
-            <form
-              className="hsu-booking-form"
-              onSubmit={confirmAppointment}
-            >
-              {/* YOUR DETAILS FIRST */}
+            <form className="hsu-booking-form" onSubmit={confirmAppointment}>
+              {/* STUDENT PERSONAL DATA FIELDS */}
               <section className="hsu-panel hsu-details-form">
                 <div className="hsu-panel-heading">
                   <h2>1 · Your details</h2>
-                  <p>
-                    Please provide your information before selecting
-                    your appointment schedule.
-                  </p>
+                  <p>Please provide your information before selecting your appointment schedule.</p>
                 </div>
 
                 <div className="hsu-form-grid">
                   <label className="hsu-form-field">
                     <span>Full Name *</span>
-                    <input
-                      name="fullName"
-                      value={form.fullName}
-                      onChange={updateForm}
-                      placeholder="Enter your full name"
-                      required
-                    />
+                    <input name="fullName" value={form.fullName} onChange={updateForm} placeholder="Enter your full name" required />
                   </label>
 
                   <label className="hsu-form-field">
                     <span>Phone *</span>
                     <div className="hsu-phone-input">
                       <span>+63</span>
-                      <input
-                        name="phone"
-                        value={form.phone}
-                        onChange={updateForm}
-                        placeholder="9XX XXX XXXX"
-                        inputMode="tel"
-                        required
-                      />
+                      <input name="phone" value={form.phone} onChange={updateForm} placeholder="9XX XXX XXXX" inputMode="tel" required />
                     </div>
                   </label>
 
                   <label className="hsu-form-field">
                     <span>Email *</span>
-                    <input
-                      name="email"
-                      type="email"
-                      value={form.email}
-                      onChange={updateForm}
-                      placeholder="yourname@rtu.edu.ph"
-                      required
-                    />
+                    <input name="email" type="email" value={form.email} onChange={updateForm} placeholder="yourname@rtu.edu.ph" required />
                   </label>
 
                   <label className="hsu-form-field">
                     <span>Student Number *</span>
-                    <input
-                      name="studentNumber"
-                      value={form.studentNumber}
-                      onChange={updateForm}
-                      placeholder="Enter your student number"
-                      required
-                    />
+                    <input name="studentNumber" value={form.studentNumber} onChange={updateForm} placeholder="Enter your student number" required />
                   </label>
 
                   <label className="hsu-form-field">
                     <span>Last Name *</span>
-                    <input
-                      name="lastName"
-                      value={form.lastName}
-                      onChange={updateForm}
-                      placeholder="Enter your last name"
-                      required
-                    />
+                    <input name="lastName" value={form.lastName} onChange={updateForm} placeholder="Enter your last name" required />
                   </label>
 
                   <label className="hsu-form-field">
                     <span>First Name *</span>
-                    <input
-                      name="firstName"
-                      value={form.firstName}
-                      onChange={updateForm}
-                      placeholder="Enter your first name"
-                      required
-                    />
+                    <input name="firstName" value={form.firstName} onChange={updateForm} placeholder="Enter your first name" required />
                   </label>
 
                   <label className="hsu-form-field">
                     <span>Course / Major *</span>
-                    <input
-                      name="course"
-                      value={form.course}
-                      onChange={updateForm}
-                      placeholder="e.g. BSIT"
-                      required
-                    />
+                    <input name="course" value={form.course} onChange={updateForm} placeholder="e.g. BSIT" required />
                   </label>
 
                   <label className="hsu-form-field hsu-comments-field">
                     <span>Comments</span>
-                    <textarea
-                      name="comments"
-                      value={form.comments}
-                      onChange={updateForm}
-                      rows="3"
-                      placeholder="Add any additional information (optional)"
-                    />
+                    <textarea name="comments" value={form.comments} onChange={updateForm} rows="3" placeholder="Add any additional information (optional)" />
                   </label>
                 </div>
 
                 <div className="hsu-policy-box">
                   <h3>Booking policy</h3>
-                  <p>
-                    Please avoid double booking. Submitting multiple
-                    or repeated bookings may be considered a violation
-                    of the appointment policy.
-                  </p>
-
+                  <p>Please avoid double booking. Submitting multiple or repeated bookings may be considered a violation of the appointment policy.</p>
                   <h3>Cancellation policy</h3>
-                  <p>
-                    You can cancel or reschedule your appointment
-                    before the appointment time.
-                  </p>
-
+                  <p>You can cancel or reschedule your appointment before the appointment time.</p>
                   <h3>Additional information</h3>
-                  <p>
-                    When booking with the Health Services Unit,
-                    you may receive appointment-specific
-                    communications and reminders.
-                  </p>
+                  <p>When booking with the Health Services Unit, you may receive appointment-specific communications and reminders.</p>
                 </div>
               </section>
 
-              {/* PICKUP / APPOINTMENT DATE AND TIME SECOND */}
+              {/* TIMELINE SCHEDULING CALENDAR SELECTION LAYER */}
               <section className="hsu-panel hsu-schedule-panel">
                 <div className="hsu-panel-heading">
                   <h2>2 · Pick a date and time</h2>
-                  <p>
-                    {selectedService.title} · {selectedService.duration} mins · Free
-                  </p>
+                  <p>{selectedService.title} · {selectedService.duration} mins · Free</p>
                   <p>Select an available appointment date and time.</p>
                 </div>
 
                 <div className="hsu-schedule-content">
                   <div className="hsu-calendar-column">
-  <Calendar
-    selectedDate={selectedDate}
-    onSelectDate={(date) => {
-      setSelectedDate(date);
-      setSelectedTime("");
-    }}
-  />
-</div>
+                    <Calendar selectedDate={selectedDate} onSelectDate={(date) => { setSelectedDate(date); setSelectedTime(""); }} />
+                  </div>
 
                   <div className="hsu-time-column">
                     <h3>{selectedDateLabel}</h3>
-
                     <div className="hsu-time-grid">
                       {timeSlots
-                        .filter(
-                          (time) =>
-                            selectedService.duration !== 10 ||
-                            (time !== "4:50 PM" && time !== "4:55 PM")
-                        )
+                        .filter((time) => selectedService.duration !== 10 || (time !== "4:50 PM" && time !== "4:55 PM"))
                         .map((time) => (
-                          <button
-                            type="button"
-                            key={time}
-                            className={
-                              selectedTime === time ? "selected" : ""
-                            }
-                            onClick={() => setSelectedTime(time)}
-                          >
+                          <button key={time} type="button" className={selectedTime === time ? "selected" : ""} onClick={() => setSelectedTime(time)}>
                             {time}
                           </button>
                         ))}
                     </div>
-
-                    {!selectedTime && (
-                      <p className="hsu-selection-hint">
-                        Please select an appointment time.
-                      </p>
-                    )}
+                    {!selectedTime && <p className="hsu-selection-hint">Please select an appointment time.</p>}
                   </div>
                 </div>
               </section>
 
               <div className="hsu-booking-submit">
-                <button type="submit" className="hsu-primary-button">
-                  Generate Ticket
-                </button>
+                <button type="submit" className="hsu-primary-button">Generate Ticket</button>
               </div>
             </form>
           </>
-        )}
-
-        {/* GENERATED TICKET */}
-        {step === "ticket" && selectedService && (
-          <section className="hsu-ticket-page">
-            <h1>Your ticket</h1>
-
-            <div className="hsu-ticket-card">
-              <p className="hsu-ticket-label">Control number</p>
-              <h2>{ticketNumber}</h2>
-
-              <div className="hsu-ticket-details">
-                <p><strong>HEALTH SERVICES UNIT</strong></p>
-                <p>{selectedService.title}</p>
-                <p>{form.fullName}</p>
-                <p>{form.studentNumber}</p>
-                <p>{formatDate(selectedDate)} · {selectedTime}</p>
-              </div>
-
-              <div className="hsu-ticket-note">
-                Appointment fee: <strong>FREE</strong>
-              </div>
-
-              <p className="hsu-ticket-format">
-                Please keep a copy of your appointment ticket.
-              </p>
-
-              <div className="hsu-ticket-actions">
-                <button
-                  type="button"
-                  className="hsu-primary-button"
-                  onClick={() => window.print()}
-                >
-                  Save / Print Ticket
-                </button>
-
-                <button
-                  type="button"
-                  className="hsu-secondary-button"
-                  onClick={startOver}
-                >
-                  Back to HSU
-                </button>
-              </div>
-            </div>
-          </section>
         )}
       </main>
     </div>
