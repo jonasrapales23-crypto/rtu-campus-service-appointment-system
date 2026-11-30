@@ -44,67 +44,46 @@ app.get("/api/appointments", async (req, res) => {
   }
 });
 
-// 2. FIXED: STRICT OFFICE-SPECIFIC ADMINISTRATIVE FETCHING ENGINE
-app.get("/api/admin/appointments/:officeCode", async (req, res) => {
-  const { officeCode } = req.params;
+// 2. FETCH ALL APPOINTMENTS FOR ADMIN DASHBOARDS
+app.get("/api/admin/appointments", async (req, res) => {
   try {
     const [appointments] = await db.query(`
       SELECT 
-        a.id AS dbId,
-        IFNULL(a.controlNumber, CAST(a.id AS CHAR)) AS id,
-        DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS date,
+        a.id,
+        a.controlNumber,
+        a.appointment_date AS date,
         a.time_slot AS time,
-        CASE 
-          WHEN LOWER(a.status) = 'claimed' THEN 'Served'
-          WHEN LOWER(a.status) = 'no-show' THEN 'No-show'
-          WHEN LOWER(a.status) = 'cancelled' THEN 'Cancelled'
-          WHEN LOWER(a.status) = 'processing' THEN 'Processing'
-          WHEN LOWER(a.status) = 'ready for pickup' THEN 'Ready for pickup'
-          ELSE 'Submitted'
-        END AS status,
+        a.status,
         a.queue,
         a.receiverName,
         o.office_code AS officeCode,
-        IFNULL(a.sub_service_text, s.service_name) AS product,
+        IFNULL(a.sub_service_text, s.service_name) AS service,
         COALESCE(sub.fee_amount, s.fee_text) AS fee,
         u.name AS student,
         u.student_id_number AS number,
-        u.student_id_number AS program,
-        IF(a.time_slot = 'Walk-in', 'Walk-in', 'Booked') AS type
+        u.student_id_number AS program
       FROM appointments a
       LEFT JOIN services s ON a.service_id = s.id
       LEFT JOIN offices o ON s.office_id = o.id
       LEFT JOIN users u ON a.student_id = u.id
       LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND sub.sub_service_name = a.sub_service_text
-      WHERE o.office_code = ?
-      ORDER BY a.appointment_date DESC, a.time_slot ASC, a.id DESC
-    `, [String(officeCode).toUpperCase().trim()]);
-    
+      ORDER BY a.id DESC
+    `);
     res.json(appointments);
   } catch (err) {
-    console.error("Admin Centralized Fetch Error:", err.message);
+    console.error("Admin Fetch Error Exception:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
-// 3. FIXED: HARD-COMMITTED CASING ALIGNMENT STATUS UPDATE ENDPOINT
+
+// 3. UPDATE APPOINTMENT STATUS FROM ADMIN DASHBOARDS
 app.put("/api/admin/appointments/:id/status", async (req, res) => {
   const { id } = req.params;
   const { status, adminName = "Office Admin" } = req.body;
 
-  let dbStatus = "Submitted";
-  const checkText = String(status).toLowerCase().trim();
-
-  // Explicitly mapping strings to enforce capitalized ENUM values inside MySQL fields
-  if (checkText === "served" || checkText === "claimed") {
-    dbStatus = "Claimed";
-  } else if (checkText === "no-show") {
-    dbStatus = "No-show";
-  } else if (checkText === "processing") {
-    dbStatus = "Processing";
-  } else if (checkText === "ready for pickup") {
-    dbStatus = "Ready for pickup";
-  } else if (checkText === "cancelled") {
-    dbStatus = "Cancelled";
+  let dbStatus = String(status).toLowerCase();
+  if (dbStatus === "served") {
+    dbStatus = "claimed";
   }
 
   try {
@@ -114,7 +93,7 @@ app.put("/api/admin/appointments/:id/status", async (req, res) => {
 
     await db.query(
       'INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_STATUS", ?, ?)',
-      [`${adminName} marked appointment #${id} as ${dbStatus}`, req.ip]
+      [`${adminName} marked appointment #${id} as ${status}`, req.ip]
     );
 
     await db.query("COMMIT");

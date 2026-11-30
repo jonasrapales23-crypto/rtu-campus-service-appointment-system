@@ -15,7 +15,7 @@ function formatAppointment(item) {
   if (item.appointment_date || item.date) {
     const fallbackDate = item.appointment_date || item.date;
     if (typeof fallbackDate === "string") {
-       rawDate = fallbackDate.slice(0, 10);
+       rawDate = fallbackDate.split("T")[0];
     } else if (fallbackDate instanceof Date && !isNaN(fallbackDate.getTime())) {
       const y = fallbackDate.getFullYear();
       const m = String(fallbackDate.getMonth() + 1).padStart(2, "0");
@@ -24,23 +24,21 @@ function formatAppointment(item) {
     }
   }
 
-  const resolvedTime = item.time_slot || item.time || "09:00 AM";
+    const resolvedTime = item.time_slot || item.time || "09:00 AM";
   const dbRowId = String(item.id || 1);
 
-  let initialOffice = item.officeCode || item.office_code || item.department;
+  /* Extract incoming database office codes */
+  let initialOffice = item.department || item.officeCode;
   const currentServiceText = String(item.service || "").toLowerCase().trim();
 
+  /* Automatically route new MISU services to prevent them from falling back to HSU */
   if (currentServiceText.includes("receipt") || currentServiceText.includes("grade") || currentServiceText.includes("registration") || currentServiceText.includes("student id")) {
     initialOffice = "MISU";
-  } else if (currentServiceText.includes("transcript") || currentServiceText.includes("certificate") || currentServiceText.includes("diploma") || currentServiceText.includes("authentication")) {
-    initialOffice = "SRAU";
-  } else if (currentServiceText.includes("book") || currentServiceText.includes("uniform") || currentServiceText.includes("sablay") || currentServiceText.includes("pictorial")) {
-    initialOffice = "BAU";
-  } else if (currentServiceText.includes("medical") || currentServiceText.includes("dental") || currentServiceText.includes("consultation")) {
-    initialOffice = "HSU";
   }
 
-  const activeOffice = String(initialOffice || "HSU").toUpperCase().trim();
+  /* Preserve original fallback baseline defaults for other units */
+  const activeOffice = initialOffice || "HSU";
+
   const cachedService = sessionStorage.getItem("last_booked_service");
   let cleanService = item.service;
 
@@ -70,31 +68,35 @@ function formatAppointment(item) {
     "Student ID": "SID"
   };
 
-  let abbreviationCode = serviceCodes[cleanService];
+    let abbreviationCode = serviceCodes[cleanService];
 
   if (!abbreviationCode) {
     const checkText = String(cleanService).toLowerCase();
+    /* If the service label points to a dynamic textbook title, force the global BKS token code */
     if (checkText.includes("book") || checkText.includes("testing") || checkText.includes("management") || checkText.includes("history") || checkText.includes("contracts") || checkText.includes("purposive")) {
       abbreviationCode = "BKS";
     } else {
       abbreviationCode = cleanService.substring(0, 3).toUpperCase();
     }
   }
-   const parts = String(rawDate).split("-");
+  const parts = String(rawDate).split("-");
   const month = parts[1] || "11";
   const day = parts[2] || "17";
 
   const officeLetter = activeOffice === "HSU" ? "H" : activeOffice === "SRAU" ? "R" : activeOffice === "BAU" ? "B" : activeOffice === "MISU" ? "M" : "G";
   const queueStr = String(item.queue || 1).padStart(3, "0");
-  const customControlNo = item.controlNumber || `${month}-${day}-${officeLetter}-${queueStr}-${abbreviationCode}-10${dbRowId.padStart(4, "0")}`;
+  const customControlNo = `${month}-${day}-${officeLetter}-${queueStr}-${abbreviationCode}-10${dbRowId.padStart(4, "0")}`;
 
+  // Normalize case-sensitivity values for student view tracker bubble
   const currentStatus = String(item.status || "").toLowerCase().trim();
-  const normalizedStatus = (currentStatus === "served" || currentStatus === "claimed") ? "Served" : 
-                           currentStatus === "no-show" ? "No-show" :
+  const normalizedStatus = (currentStatus === "served" || currentStatus === "claimed") ? "Claimed" : 
                            currentStatus === "processing" ? "Processing" :
                            currentStatus === "ready for pickup" ? "Ready for pickup" :
-                           currentStatus === "cancelled" ? "Cancelled" : "Submitted";
+                           currentStatus === "cancelled" ? "Cancelled" :
+                           currentStatus === "no-show" ? "No-show" : "Submitted";
 
+  // Professional mapping layer to enforce numeric PHP currency styling across frontend user views
+  // Prioritize row metrics over static categories presets 
   const incomingFee = item.feeText || item.fee || item.fee_text || "0.00";
   const cleanNumericString = String(incomingFee).replace(/[^0-9.]/g, "");
   const parsedPriceFloat = parseFloat(cleanNumericString);
@@ -103,14 +105,13 @@ function formatAppointment(item) {
   return {
     ...item,
     id: dbRowId,
-    dbId: item.id || parseInt(dbRowId),
     controlNumber: customControlNo,
     officeCode: activeOffice,
     officeLetter: officeLetter,
     service: cleanService,
     date: rawDate,
     time: resolvedTime,
-    status: normalizedStatus, 
+    status: normalizedStatus,
     queue: item.queue || 1,
     feeText: formattedFeeOutput,
     receiverName: item.receiverName || "",
@@ -127,7 +128,7 @@ export function availableSlots(timeSlots, officeCode, date) {
 
 export async function listAppointments() {
   try {
-    const response = await fetch(`${BACKEND_URL}/admin/appointments`);
+    const response = await fetch(`${BACKEND_URL}/appointments`);
     const data = await response.json();
     if (!response.ok || !Array.isArray(data)) return [];
     return data.map(formatAppointment);
@@ -138,7 +139,7 @@ export async function listAppointments() {
 
 export async function getAppointment(id) {
   try {
-    const response = await fetch(`${BACKEND_URL}/admin/appointments`);
+    const response = await fetch(`${BACKEND_URL}/appointments`);
     const list = await response.json();
     if (!response.ok || !Array.isArray(list)) return null;
     const formattedList = list.map(formatAppointment);
@@ -207,63 +208,62 @@ export async function fetchAdminAppointments(targetOffice = null) {
     if (!response.ok || !Array.isArray(data)) return [];
 
     return data
-      .filter((row) => {
-        /* FIXED LOOKUP BUFFER: Check BOTH raw column fields and control number text blocks to ensure no data row gets lost or skipped */
-        const controlNo = String(row.controlNumber || "").toUpperCase();
-        const initialOffice = String(row.officeCode || row.department || "").toUpperCase().trim();
-        
-        let resolvedOffice = initialOffice || "GENERAL";
-        if (controlNo.includes("-R-")) resolvedOffice = "SRAU";
-        else if (controlNo.includes("-H-")) resolvedOffice = "HSU";
-        else if (controlNo.includes("-B-")) resolvedOffice = "BAU";
-        else if (controlNo.includes("-M-")) resolvedOffice = "MISU";
-
-        return !targetOffice || resolvedOffice === targetOffice.toUpperCase().trim();
-      })
+      .filter((row) => !targetOffice || String(row.officeCode).toUpperCase() === targetOffice.toUpperCase())
       .map((row) => {
         let cleanDate = new Date().toISOString().slice(0, 10);
-        
         if (row.date) {
-          if (typeof row.date === "string") {
+          const parsed = new Date(row.date);
+          if (!Number.isNaN(parsed.getTime())) {
+            const y = parsed.getFullYear();
+            const m = String(parsed.getMonth() + 1).padStart(2, "0");
+            const d = String(parsed.getDate()).padStart(2, "0");
+            cleanDate = `${y}-${m}-${d}`;
+          } else if (typeof row.date === "string") {
             cleanDate = row.date.slice(0, 10);
-          } else {
-            const parsed = new Date(row.date);
-            if (!Number.isNaN(parsed.getTime())) {
-              const y = parsed.getFullYear();
-              const m = String(parsed.getMonth() + 1).padStart(2, "0");
-              const d = String(parsed.getDate()).padStart(2, "0");
-              cleanDate = `${y}-${m}-${d}`;
-            }
           }
         }
-            const formatted = formatAppointment({ ...row, date: cleanDate });
+
+        const office = String(row.officeCode || "HSU").toUpperCase();
+        const cachedService = sessionStorage.getItem("last_booked_service");
+
+        let cleanService = row.service || cachedService;
+        if (!cleanService) {
+          if (office === "HSU") cleanService = "Medical Assessment (Freshmen)";
+          else if (office === "SRAU") cleanService = "Transcript of Records";
+          else if (office === "BAU") cleanService = "Books";
+          else cleanService = "Registration form";
+        }
+
+        const parts = cleanDate.split("-");
+        const month = parts[1] || "11";
+        const day = parts[2] || "17";
+        const officeLetter = office === "HSU" ? "H" : office === "SRAU" ? "R" : office === "BAU" ? "B" : "M";
+        const svcCode = cleanService.substring(0, 3).toUpperCase();
         
-        /* FIXED UNIFIED STATUS MATRIX LAYER */
-        const rawStatus = row.status || formatted?.status || "Submitted";
-        const currentStatus = String(rawStatus).toLowerCase().trim();
-        
-        // Ensure that both database 'claimed' values match the word 'Served' on screen, while preserving 'No-show'
+        const displayId = row.controlNumber || `${month}-${day}-${officeLetter}-001-${svcCode}-10${String(row.id).padStart(4, "0")}`;
+        const shortId = `…-${displayId.slice(-10)}`;
+
+        const currentStatus = String(row.status || "").toLowerCase().trim();
         const adminStatus = (currentStatus === "claimed" || currentStatus === "served") ? "Served" :
-                            currentStatus === "no-show" ? "No-show" :
                             currentStatus === "processing" ? "Processing" :
                             currentStatus === "ready for pickup" ? "Ready for pickup" :
-                            currentStatus === "cancelled" ? "Cancelled" : "Submitted";
+                            currentStatus === "cancelled" ? "Cancelled" :
+                            currentStatus === "no-show" ? "No-show" : "Submitted";
 
-         return {
-          ...formatted,
-          /* FIXED PRIMARY ID TARGETING RULE: Explicitly maps the true database primary key integer */
-          dbId: row.id || row.dbId, 
-          id: formatted.controlNumber,
-          student: row.student || formatted.student.name,
-          number: row.number || formatted.student.program,
+        return {
+          dbId: row.id,
+          id: displayId,
+          short: shortId,
+          student: row.student || "Juan Dela Cruz",
+          number: row.number || "2023-00123",
           program: row.program || "BSIT",
-          service: formatted.service,
-          product: formatted.service,
+          service: cleanService,
+          product: cleanService,
           date: cleanDate,
-          time: row.time || formatted.time,
+          time: row.time || "09:00 AM",
           type: row.time === "Walk-in" ? "Walk-in" : "Booked",
-          status: row.status || formatted.status || "Submitted", 
-          receiver: row.receiverName || row.student || "Juan Dela Cruz"
+          status: adminStatus,
+          receiver: row.receiverName || row.student || "Juan Dela Cruz",
         };
       });
   } catch (err) {
@@ -274,8 +274,7 @@ export async function fetchAdminAppointments(targetOffice = null) {
 
 export async function updateAdminStatus(dbId, status, adminName) {
   try {
-    /* FIXED: Bypass all string splitting algorithms and send the true primary key integer directly */
-    const cleanId = dbId; 
+    const cleanId = String(dbId).includes("-") ? String(dbId).split("-").pop().replace(/\D/g, "") : dbId;
 
     const response = await fetch(`${BACKEND_URL}/admin/appointments/${cleanId}/status`, {
       method: "PUT",
@@ -333,7 +332,6 @@ export async function updateServiceFee(serviceId, feeText, adminName) {
     return null;
   }
 }
-
 export async function fetchSubServices(serviceId) {
   const response = await fetch(`${BACKEND_URL}/admin/services/${serviceId}/sub-services`);
   return response.ok ? await response.json() : [];

@@ -28,17 +28,10 @@ export default function Navbar({ activePage = "", accountType = "student", admin
     sessionStorage.clear();
     window.location.href = "/login";
   }
-// 1. Administrative office dashboard views
+
+  // 1. Administrative office dashboard views
   if (["srau-admin", "misu-admin", "hsu-admin", "bau-admin"].includes(accountType)) {
-    /* FIXED: Restored Reports to the menu array block list while maintaining unified log panel routing */
-    const adminLinks = 
-      accountType === "bau-admin" 
-        ? ["Dashboard", "Appointments Log", "Slots", "Products", "Reports"]
-        : accountType === "misu-admin" 
-          ? ["Dashboard", "Queue", "Requests", "Records", "Services", "Reports"] 
-          : accountType === "hsu-admin" 
-            ? ["Dashboard", "Queue", "Bookings", "Slots", "Services", "Reports"] 
-            : ["Dashboard", "Queue", "Requests", "Slots", "Services", "Reports"];
+    const adminLinks = accountType === "misu-admin" ? ["Dashboard", "Queue", "Requests", "Records", "Services", "Reports"] : accountType === "hsu-admin" ? ["Dashboard", "Queue", "Bookings", "Slots", "Services", "Reports"] : accountType === "bau-admin" ? ["Dashboard", "Queue", "Requests", "Slots", "Products", "Reports"] : ["Dashboard", "Queue", "Requests", "Slots", "Services", "Reports"];
     return (
       <header className="navbar shared-admin-navbar">
         <img className="navbar-logo" src="/rtu-logo.png" alt="Rizal Technological University logo" />
