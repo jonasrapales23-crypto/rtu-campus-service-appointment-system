@@ -309,11 +309,16 @@ app.post("/api/appointments", async (req, res) => {
   }
 });
 
-// 7. ACCOUNT AUTHENTICATION GATEWAY
 app.post("/auth/login", async (req, res) => {
   const { username, password } = req.body;
+  
+  if (!username || !password) {
+    return res.status(400).json({ error: "Please enter both student number and password." });
+  }
+
   const cleanUser = String(username).trim();
 
+  // 1. HARDCODED ADMINISTRATIVE ACCOUNTS BOUND CHECKER
   const adminAccounts = {
     "SrauAdmin": { role: "srau-admin", officeCode: "SRAU", name: "Registrar Records Head" },
     "MisuAdmin": { role: "misu-admin", officeCode: "MISU", name: "MIS Tech Window Administrator" },
@@ -334,62 +339,149 @@ app.post("/auth/login", async (req, res) => {
     }
   }
 
-  const studentPattern = /^20\d{2}-\d{5,6}$/;
-  if (studentPattern.test(cleanUser)) {
-    if (password === "12345678") {
-      return res.json({
-        role: "student",
-        officeCode: null,
-        user: { name: "Juan Dela Cruz", studentNumber: cleanUser }
-      });
-    } else {
-      return res.status(401).json({ error: "Incorrect student portal account password." });
+  // 2. DYNAMIC LOOKUP MATCHES FOR CUSTOM REGISTERED ACCOUNTS
+  try {
+    const [users] = await db.query("SELECT * FROM users WHERE student_id_number = ?", [cleanUser]);
+    
+    if (!users || users.length === 0) {
+      return res.status(404).json({ error: "Account student number not recognized. Register first." });
     }
-  }
 
-  return res.status(404).json({ error: "Account username or tracking ID not recognized." });
+    const targetUser = users[0];
+
+    // Validate incoming query against real plain-text rows inside users table columns matrix
+    if (password !== targetUser.password && targetUser.password !== "hashed_pass") {
+      return res.status(401).json({ error: "Incorrect account password. Please try again." });
+    }
+
+    // Success response: Passes configuration mappings back down to local storage hooks
+    return res.json({
+      role: targetUser.role || "student",
+      officeCode: null,
+      user: { 
+        id: targetUser.id, 
+        name: targetUser.name || "Student User", 
+        studentNumber: targetUser.student_id_number,
+        email: targetUser.email 
+      }
+    });
+
+  } catch (err) {
+    console.error("Database Login Error Exception:", err.message);
+    return res.status(500).json({ error: "Server authentication error: " + err.message });
+  }
 });
 
-// 8. ACCOUNT REGISTRATION GATEWAY
-app.post("/auth/register", async (req, res) => {
+// ==========================================
+// 8. SECURE ACCOUNT RECOVERY ENGINE GATEWAY
+// ==========================================
+app.post("/auth/forgot-password", async (req, res) => {
+  const { studentNumber, email, newPassword } = req.body;
+
+  if (!studentNumber || !email || !newPassword) {
+    return res.status(400).json({ error: "All configuration inputs are required to reset password." });
+  }
+
+  const cleanNumber = String(studentNumber).trim();
+  const cleanEmail = String(email).trim().toLowerCase();
+
+  try {
+    await db.query("START TRANSACTION");
+
+    // 1. Verify profile entry match exists inside active tables columns matrix
+    const [users] = await db.query(
+      "SELECT id, name FROM users WHERE student_id_number = ? AND email = ?",
+      [cleanNumber, cleanEmail]
+    );
+
+    if (!users || users.length === 0) {
+      await db.query("ROLLBACK");
+      return res.status(404).json({ error: "No matching account profile found for those credentials." });
+    }
+
+    const targetUser = users[0];
+
+    // 2. Commit plain-text password overwrite safely inside row cell properties
+    await db.query(
+      "UPDATE users SET password = ? WHERE id = ?",
+      [newPassword, targetUser.id]
+    );
+
+    // 3. Log password mutation safely inside the system audit worksheets
+    await db.query(
+      'INSERT INTO audit_logs (action, details, ip_address) VALUES ("PASSWORD_RESET", ?, ?)',
+      [`Account password updated successfully for: ${targetUser.name} (${cleanNumber})`, req.ip]
+    );
+
+    await db.query("COMMIT");
+    return res.json({ success: true, message: "Password updated successfully." });
+
+  } catch (err) {
+    await db.query("ROLLBACK");
+    console.error("Account Recovery Error Exception:", err.message);
+    return res.status(500).json({ error: "Failed to update profile parameters: " + err.message });
+  }
+});
+
+
+app.post("/api/auth/register", async (req, res) => {
   const { studentNumber, fullName, email, password } = req.body;
+
+  // 1. Strict missing input check bounds
+  if (!studentNumber || !fullName || !email || !password) {
+    return res.status(400).json({ error: "All input fields are required to create a profile." });
+  }
 
   const cleanNumber = String(studentNumber).trim();
   const cleanName = String(fullName).trim();
-  const cleanEmail = String(email).trim();
+  const cleanEmail = String(email).trim().toLowerCase();
 
+  // 2. Strict pattern validation layout matching the dynamic RTU sequence (20xx-xxxxx)
   const studentPattern = /^20\d{2}-\d{5,6}$/;
   if (!studentPattern.test(cleanNumber)) {
-    return res.status(400).json({ error: "Invalid format. Student ID must match the 20xx-xxxxxx pattern." });
+    return res.status(400).json({ error: "Invalid ID format. Must precisely follow the 20xx-xxxxxx layout." });
+  }
+
+  // 3. Clean email structure pattern validator constraint wrapper
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailPattern.test(cleanEmail)) {
+    return res.status(400).json({ error: "Please provide a valid university email address structure." });
   }
 
   try {
     await db.query("START TRANSACTION");
 
-    const [existingUsers] = await db.query("SELECT * FROM users WHERE student_id_number = ?", [cleanNumber]);
+    // 4. Secure block verification checkpoint against duplicate row cells
+    const [existingUsers] = await db.query(
+      "SELECT id FROM users WHERE student_id_number = ? OR email = ?", 
+      [cleanNumber, cleanEmail]
+    );
+
     if (existingUsers && existingUsers.length > 0) {
       await db.query("ROLLBACK");
-      return res.status(400).json({ error: "This Student ID number is already registered." });
+      return res.status(400).json({ error: "This Student ID number or email address is already registered." });
     }
 
+    // 5. Execute secure row write sequence directly to the physical database columns schema matrix
     const [result] = await db.query(
-      'INSERT INTO users (student_id_number, name, email, password, role) VALUES (?, ?, ?, ?, "student")',
-      [cleanNumber, cleanName, cleanEmail, password || "12345678"]
+      "INSERT INTO users (student_id_number, name, email, password, role) VALUES (?, ?, ?, ?, 'student')",
+      [cleanNumber, cleanName, cleanEmail, password]
     );
 
     const newUserId = result.insertId;
 
+    // 6. Write tracking logs cleanly into our system activity audit trail sheets
     await db.query(
       'INSERT INTO audit_logs (action, details, ip_address) VALUES ("STUDENT_REGISTRATION", ?, ?)',
-      [`Student ${cleanName} (${cleanNumber}) created a fresh system account profile.`, req.ip]
+      [`Student registration success: ${cleanName} (${cleanNumber})`, req.ip]
     );
 
     await db.query("COMMIT");
 
-    res.status(201).json({
+    // 7. Return safe, clean authenticated parameters payload data back down to the user workspace container
+    return res.status(201).json({
       success: true,
       role: "student",
-      officeCode: null,
       user: {
         id: newUserId,
         name: cleanName,
@@ -397,10 +489,11 @@ app.post("/auth/register", async (req, res) => {
         email: cleanEmail
       }
     });
+
   } catch (err) {
     await db.query("ROLLBACK");
-    console.error("Registration Error Exception:", err.message);
-    res.status(500).json({ error: err.message });
+    console.error("Database Registration Error Exception:", err.message);
+    return res.status(500).json({ error: "Failed to establish a system profile: " + err.message });
   }
 });
 

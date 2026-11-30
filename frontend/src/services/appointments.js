@@ -1,4 +1,3 @@
-// frontend/src/services/appointments.js
 const BACKEND_URL = "http://localhost:5000/api";
 
 export const STATUS_STEPS = ["Submitted", "Processing", "Ready for pickup", "Claimed"];
@@ -8,6 +7,7 @@ export function isUpcoming(appointment) {
   return OPEN_STATUSES.includes(appointment?.status);
 }
 
+/* MASTER CONFIRMATION FORMATTING LAYER: Maps student logs and ticket properties cleanly */
 function formatAppointment(item) {
   if (!item) return null;
 
@@ -15,7 +15,7 @@ function formatAppointment(item) {
   if (item.appointment_date || item.date) {
     const fallbackDate = item.appointment_date || item.date;
     if (typeof fallbackDate === "string") {
-       rawDate = fallbackDate.slice(0, 10);
+       rawDate = fallbackDate.split("T")[0];
     } else if (fallbackDate instanceof Date && !isNaN(fallbackDate.getTime())) {
       const y = fallbackDate.getFullYear();
       const m = String(fallbackDate.getMonth() + 1).padStart(2, "0");
@@ -25,7 +25,7 @@ function formatAppointment(item) {
   }
 
   const resolvedTime = item.time_slot || item.time || "09:00 AM";
-  const dbRowId = String(item.id || 1);
+  const dbRowId = String(item.id || item.dbId || 1);
 
   let initialOffice = item.officeCode || item.office_code || item.department;
   const currentServiceText = String(item.service || "").toLowerCase().trim();
@@ -49,25 +49,13 @@ function formatAppointment(item) {
   }
 
   const serviceCodes = {
-    "Medical Assessment (Freshmen)": "MAF",
-    "Medical Assessment for Freshmen": "MAF",
-    "Dental Examination (Freshmen)": "DEF",
-    "Dental Examination for Freshmen": "DEF",
-    "Medical Consultation": "MDC",
-    "Dental Consultation": "DNC",
-    "Medical Assessment (Internship)": "MAI",
-    "Transcript of Records": "TOR",
-    "Certificates": "CRT",
-    "CTC / Authentication": "CTC",
-    "Diploma": "DPL",
-    "Books": "BKS",
-    "Uniforms": "UNF",
-    "Sablay": "SBL",
-    "Graduation Pictorial": "PIC",
-    "Receipt": "RCP",
-    "Grade Slip": "GRD",
-    "Registration Form": "REG",
-    "Student ID": "SID"
+    "Medical Assessment (Freshmen)": "MAF", "Medical Assessment for Freshmen": "MAF",
+    "Dental Examination (Freshmen)": "DEF", "Dental Examination for Freshmen": "DEF",
+    "Medical Consultation": "MDC", "Dental Consultation": "DNC",
+    "Medical Assessment (Internship)": "MAI", "Transcript of Records": "TOR",
+    "Certificates": "CRT", "CTC / Authentication": "CTC", "Diploma": "DPL",
+    "Books": "BKS", "Uniforms": "UNF", "Sablay": "SBL", "Graduation Pictorial": "PIC",
+    "Receipt": "RCP", "Grade Slip": "GRD", "Registration Form": "REG", "Student ID": "SID"
   };
 
   let abbreviationCode = serviceCodes[cleanService];
@@ -80,7 +68,8 @@ function formatAppointment(item) {
       abbreviationCode = cleanService.substring(0, 3).toUpperCase();
     }
   }
-   const parts = String(rawDate).split("-");
+
+  const parts = String(rawDate).split("-");
   const month = parts[1] || "11";
   const day = parts[2] || "17";
 
@@ -89,30 +78,26 @@ function formatAppointment(item) {
   const customControlNo = item.controlNumber || `${month}-${day}-${officeLetter}-${queueStr}-${abbreviationCode}-10${dbRowId.padStart(4, "0")}`;
 
   const currentStatus = String(item.status || "").toLowerCase().trim();
-  const normalizedStatus = (currentStatus === "served" || currentStatus === "claimed") ? "Served" : 
+  const normalizedStatus = (currentStatus === "served" || currentStatus === "claimed") ? "Claimed" : 
                            currentStatus === "no-show" ? "No-show" :
                            currentStatus === "processing" ? "Processing" :
                            currentStatus === "ready for pickup" ? "Ready for pickup" :
                            currentStatus === "cancelled" ? "Cancelled" : "Submitted";
 
-  const incomingFee = item.feeText || item.fee || item.fee_text || "0.00";
-  const cleanNumericString = String(incomingFee).replace(/[^0-9.]/g, "");
-  const parsedPriceFloat = parseFloat(cleanNumericString);
-  const formattedFeeOutput = !isNaN(parsedPriceFloat) ? `₱${parsedPriceFloat.toFixed(2)}` : "₱0.00";
-
   return {
     ...item,
     id: dbRowId,
-    dbId: item.id || parseInt(dbRowId),
+    dbId: item.id || parseInt(dbRowId) || 1,
     controlNumber: customControlNo,
     officeCode: activeOffice,
     officeLetter: officeLetter,
     service: cleanService,
+    product: cleanService,
     date: rawDate,
     time: resolvedTime,
     status: normalizedStatus, 
     queue: item.queue || 1,
-    feeText: formattedFeeOutput,
+    feeText: item.feeText || item.fee || "₱0.00",
     receiverName: item.receiverName || "",
     student: {
       name: item.student_name || item.student?.name || "Juan Dela Cruz",
@@ -121,58 +106,34 @@ function formatAppointment(item) {
   };
 }
 
-export function availableSlots(timeSlots, officeCode, date) {
-  return timeSlots;
-}
+export function availableSlots(timeSlots, officeCode, date) { return timeSlots; }
 
 export async function listAppointments() {
   try {
-    const response = await fetch(`${BACKEND_URL}/admin/appointments`);
+    const response = await fetch(`${BACKEND_URL}/appointments`);
     const data = await response.json();
     if (!response.ok || !Array.isArray(data)) return [];
     return data.map(formatAppointment);
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
 export async function getAppointment(id) {
   try {
-    const response = await fetch(`${BACKEND_URL}/admin/appointments`);
+    const response = await fetch(`${BACKEND_URL}/appointments`);
     const list = await response.json();
     if (!response.ok || !Array.isArray(list)) return null;
     const formattedList = list.map(formatAppointment);
-    return formattedList.find((item) => String(item.id) === String(id)) || null;
-  } catch {
-    return null;
-  }
+    return formattedList.find((item) => String(item.id) === String(id) || String(item.controlNumber) === String(id)) || null;
+  } catch { return null; }
 }
 export async function createAppointment(payload) {
-  const selectedServiceText = payload.service || "Medical Assessment (Freshmen)";
-  const selectedOfficeCode = payload.officeCode || payload.config?.code || "GENERAL";
-
-  sessionStorage.setItem("last_booked_service", selectedServiceText);
-
-  const cleanPayload = {
-    officeCode: selectedOfficeCode,
-    service: selectedServiceText,
-    date: payload.date,
-    time: payload.time,
-    receiverName: payload.receiverName || "",
-    student: payload.student || null,
-    details: payload.details || null,
-    feeText: payload.feeText || ""
-  };
-
   const response = await fetch(`${BACKEND_URL}/appointments`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(cleanPayload),
+    body: JSON.stringify(payload),
   });
-
   if (!response.ok) throw new Error("SERVER_ERROR");
   const result = await response.json();
-
   return formatAppointment(result);
 }
 
@@ -180,9 +141,7 @@ export async function cancelAppointment(id) {
   try {
     const response = await fetch(`${BACKEND_URL}/appointments/${id}/cancel`, { method: "PUT" });
     return await response.json();
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 export async function rescheduleAppointment(id, config, date, time) {
@@ -195,105 +154,95 @@ export async function rescheduleAppointment(id, config, date, time) {
   return await response.json();
 }
 
-// ==========================================
-// ADMIN SERVICE HELPERS
-// ==========================================
-
-export async function fetchAdminAppointments(targetOffice = null) {
+/* FIXED ADMIN APPOINTMENTS HOOK: Points securely down the parameterized path */
+export async function fetchAdminAppointments(officeCode) {
+  if (!officeCode) return [];
   try {
-    const response = await fetch(`${BACKEND_URL}/admin/appointments`);
+    const response = await fetch(`${BACKEND_URL}/admin/appointments/${String(officeCode).toUpperCase().trim()}`);
     const data = await response.json();
+    if (!Array.isArray(data)) return [];
 
-    if (!response.ok || !Array.isArray(data)) return [];
-
-    return data
-      .filter((row) => {
-        /* FIXED LOOKUP BUFFER: Check BOTH raw column fields and control number text blocks to ensure no data row gets lost or skipped */
-        const controlNo = String(row.controlNumber || "").toUpperCase();
-        const initialOffice = String(row.officeCode || row.department || "").toUpperCase().trim();
-        
-        let resolvedOffice = initialOffice || "GENERAL";
-        if (controlNo.includes("-R-")) resolvedOffice = "SRAU";
-        else if (controlNo.includes("-H-")) resolvedOffice = "HSU";
-        else if (controlNo.includes("-B-")) resolvedOffice = "BAU";
-        else if (controlNo.includes("-M-")) resolvedOffice = "MISU";
-
-        return !targetOffice || resolvedOffice === targetOffice.toUpperCase().trim();
-      })
-      .map((row) => {
-        let cleanDate = new Date().toISOString().slice(0, 10);
-        
-        if (row.date) {
-          if (typeof row.date === "string") {
-            cleanDate = row.date.slice(0, 10);
-          } else {
-            const parsed = new Date(row.date);
-            if (!Number.isNaN(parsed.getTime())) {
-              const y = parsed.getFullYear();
-              const m = String(parsed.getMonth() + 1).padStart(2, "0");
-              const d = String(parsed.getDate()).padStart(2, "0");
-              cleanDate = `${y}-${m}-${d}`;
-            }
-          }
-        }
-            const formatted = formatAppointment({ ...row, date: cleanDate });
-        
-        /* FIXED UNIFIED STATUS MATRIX LAYER */
-        const rawStatus = row.status || formatted?.status || "Submitted";
-        const currentStatus = String(rawStatus).toLowerCase().trim();
-        
-        // Ensure that both database 'claimed' values match the word 'Served' on screen, while preserving 'No-show'
-        const adminStatus = (currentStatus === "claimed" || currentStatus === "served") ? "Served" :
-                            currentStatus === "no-show" ? "No-show" :
-                            currentStatus === "processing" ? "Processing" :
-                            currentStatus === "ready for pickup" ? "Ready for pickup" :
-                            currentStatus === "cancelled" ? "Cancelled" : "Submitted";
-
-         return {
-          ...formatted,
-          /* FIXED PRIMARY ID TARGETING RULE: Explicitly maps the true database primary key integer */
-          dbId: row.id || row.dbId, 
-          id: formatted.controlNumber,
-          student: row.student || formatted.student.name,
-          number: row.number || formatted.student.program,
-          program: row.program || "BSIT",
-          service: formatted.service,
-          product: formatted.service,
-          date: cleanDate,
-          time: row.time || formatted.time,
-          type: row.time === "Walk-in" ? "Walk-in" : "Booked",
-          status: row.status || formatted.status || "Submitted", 
-          receiver: row.receiverName || row.student || "Juan Dela Cruz"
-        };
-      });
+    return data.map((row) => ({
+      dbId: row.id || row.dbId,
+      id: row.controlNumber || String(row.id),
+      student: row.student || "Juan Dela Cruz",
+      number: row.number || "2023-00123",
+      program: row.program || "BSIT",
+      product: row.product || row.service,
+      date: row.date,
+      time: row.time || "09:00 AM",
+      type: row.type || "Booked",
+      status: row.status || "Submitted"
+    }));
   } catch (err) {
-    console.error("Failed to fetch admin appointments:", err);
+    console.error("Admin dataset lookup failure:", err);
     return [];
   }
 }
-
 export async function updateAdminStatus(dbId, status, adminName) {
   try {
-    /* FIXED: Bypass all string splitting algorithms and send the true primary key integer directly */
-    const cleanId = dbId; 
-
-    const response = await fetch(`${BACKEND_URL}/admin/appointments/${cleanId}/status`, {
+    const response = await fetch(`${BACKEND_URL}/admin/appointments/${dbId}/status`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status, adminName }),
     });
     return await response.json();
-  } catch (err) {
-    console.error("Failed to update status:", err);
-    return null;
-  }
+  } catch { return null; }
 }
 
+export async function fetchOfficeServices(officeCode) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/services/${officeCode}`);
+    return response.ok ? await response.json() : [];
+  } catch { return []; }
+}
+
+export async function updateServiceFee(serviceId, feeText, adminName) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/services/${serviceId}/fee`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ feeText, adminName }),
+    });
+    return await response.json();
+  } catch { return null; }
+}
+
+export async function fetchSubServices(serviceId) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/services/${serviceId}/sub-services`);
+    return response.ok ? await response.json() : [];
+  } catch { return []; }
+}
+
+export async function createSubService(serviceId, payload) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/services/${serviceId}/sub-services`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+
+export async function updateBatchSubServices(items, adminName) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/admin/sub-services/batch`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items, adminName }),
+    });
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+/* RESTORED: Core audit logger fetching function required by SuperAdmin.jsx */
 export async function fetchAuditLogs() {
   try {
     const response = await fetch(`${BACKEND_URL}/admin/audit-logs`);
     const data = await response.json();
     if (!response.ok || !Array.isArray(data)) return [];
+    
     return data.map((log) => {
       const dateObj = log.created_at ? new Date(log.created_at) : new Date();
       const timeStr = dateObj.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -307,52 +256,4 @@ export async function fetchAuditLogs() {
     console.error("Failed to fetch audit logs:", err);
     return [];
   }
-}
-
-export async function fetchOfficeServices(officeCode) {
-  try {
-    const response = await fetch(`${BACKEND_URL}/admin/services/${officeCode}`);
-    if (!response.ok) return [];
-    return await response.json();
-  } catch (err) {
-    console.error("Failed to fetch office services:", err);
-    return [];
-  }
-}
-
-export async function updateServiceFee(serviceId, feeText, adminName) {
-  try {
-    const response = await fetch(`${BACKEND_URL}/admin/services/${serviceId}/fee`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ feeText, adminName }),
-    });
-    return await response.json();
-  } catch (err) {
-    console.error("Failed to update service fee:", err);
-    return null;
-  }
-}
-
-export async function fetchSubServices(serviceId) {
-  const response = await fetch(`${BACKEND_URL}/admin/services/${serviceId}/sub-services`);
-  return response.ok ? await response.json() : [];
-}
-
-export async function createSubService(serviceId, payload) {
-  const response = await fetch(`${BACKEND_URL}/admin/services/${serviceId}/sub-services`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  return response.ok ? await response.json() : null;
-}
-
-export async function updateBatchSubServices(items, adminName) {
-  const response = await fetch(`${BACKEND_URL}/admin/sub-services/batch`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ items, adminName }),
-  });
-  return response.ok ? await response.json() : null;
 }
