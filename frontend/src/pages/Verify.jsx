@@ -1,170 +1,168 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Navbar from "../navbar/Navbar.jsx";
 import Footer from "../components/Footer.jsx";
-import "../styles/Register.css";
-import "../styles/Features.css";
+import "../styles/Login.css"; 
+import "../styles/Srau.css"; 
 
-const CODE_LENGTH = 6;
-const RESEND_SECONDS = 45;
+export default function VerifyDocument() {
+  const [expectedType, setExpectedType] = useState("valid_id");
+  const [studentNames, setStudentNames] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  
+  // React processing and validation feedback metrics states
+  const [loading, setLoading] = useState(false);
+  const [verdictSheet, setVerdictSheet] = useState(null);
+  const [errorBanner, setErrorMessage] = useState("");
 
-// "juan@gmail.com" -> "ju***@gmail.com"
-function maskEmail(email) {
-  const [name = "", domain = ""] = email.split("@");
-  return `${name.slice(0, 2)}***@${domain}`;
-}
-
-function readPendingEmail() {
-  try {
-    return sessionStorage.getItem("rtu-ccsas.pendingEmail") ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export default function Verify() {
-  const [digits, setDigits] = useState(Array(CODE_LENGTH).fill(""));
-  const [seconds, setSeconds] = useState(RESEND_SECONDS);
-  const [message, setMessage] = useState("");
-  const inputs = useRef([]);
-  const email = readPendingEmail();
-
-  useEffect(() => {
-    if (seconds <= 0) {
-      return undefined;
+  function handleFileChange(event) {
+    const file = event.target.files[0];
+    if (file && file.size > 5 * 1024 * 1024) {
+      setErrorMessage("File exceeds the maximum limit restriction of 5MB.");
+      setSelectedFile(null);
+      return;
     }
-
-    const timer = setTimeout(() => setSeconds((value) => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [seconds]);
-
-  function setDigit(index, value) {
-    const digit = value.replace(/\D/g, "").slice(-1);
-
-    setDigits((current) =>
-      current.map((item, position) => (position === index ? digit : item))
-    );
-    setMessage("");
-
-    if (digit && index < CODE_LENGTH - 1) {
-      inputs.current[index + 1]?.focus();
-    }
+    setSelectedFile(file);
+    setErrorMessage("");
   }
 
-  function handleKeyDown(event, index) {
-    if (event.key === "Backspace" && !digits[index] && index > 0) {
-      inputs.current[index - 1]?.focus();
-    }
-  }
-
-  function handlePaste(event) {
-    const pasted = event.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, CODE_LENGTH);
-
-    if (!pasted) {
+  async function handleVerify(event) {
+    event.preventDefault();
+    if (!selectedFile) {
+      setErrorMessage("Please upload an image file first.");
       return;
     }
 
-    event.preventDefault();
-    setDigits(
-      Array.from({ length: CODE_LENGTH }, (_, index) => pasted[index] ?? "")
-    );
-    inputs.current[Math.min(pasted.length, CODE_LENGTH - 1)]?.focus();
-  }
+    setLoading(true);
+    setErrorMessage("");
+    setVerdictSheet(null);
 
-  function handleVerify(event) {
-    event.preventDefault();
+    // Constructing a native multi-part form data array payload body matching FastAPI Form attributes
+    const formData = new FormData();
+    formData.append("expected", expectedType);
+    formData.append("names", studentNames.trim());
+    formData.append("file", selectedFile);
 
-    if (digits.some((digit) => !digit)) {
-      setMessage("Please enter the 6-digit code we sent to your email.");
-      return;
+    try {
+      const response = await fetch("http://localhost:8000/verify-document", {
+        method: "POST",
+        body: formData // Explicitly pass the multi-part container boundary without standard JSON content headers
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "OCR verification matrix failed to parse input.");
+      }
+
+      setVerdictSheet(data);
+    } catch (err) {
+      setErrorMessage(err.message);
+    } finally {
+      setLoading(false);
     }
-
-    setMessage(
-      "Code entered. Email verification will be checked when the backend is connected."
-    );
   }
-
-  function handleResend() {
-    setDigits(Array(CODE_LENGTH).fill(""));
-    setSeconds(RESEND_SECONDS);
-    setMessage("A new code will be sent when the backend is connected.");
-    inputs.current[0]?.focus();
-  }
-
-  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(
-    2,
-    "0"
-  )}`;
-
   return (
     <div className="site-shell">
       <Navbar />
 
-      <main className="register-main">
-        <section
-          className="register-card"
-          aria-labelledby="verify-heading"
-        >
-          <h1 id="verify-heading">Verify your email</h1>
-
-          <p className="verify-text">
-            We sent a 6-digit code to {email ? maskEmail(email) : "your email"}.
-            It expires in 10 minutes.
+      <main className="login-main" style={{ padding: "40px 20px" }}>
+        <section className="login-card" style={{ maxWidth: "600px", width: "100%" }}>
+          <h1 id="login-heading">🤖 AI Document Verifier</h1>
+          <p className="muted" style={{ marginBottom: "20px", fontSize: "14px", color: "#6b7280" }}>
+            Optical character recognition and layout classification analysis engine.
           </p>
 
           <form onSubmit={handleVerify}>
-            <div
-              className="verify-code"
-              onPaste={handlePaste}
-              role="group"
-              aria-label="6-digit verification code"
-            >
-              {digits.map((digit, index) => (
-                <input
-                  key={index}
-                  ref={(element) => {
-                    inputs.current[index] = element;
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete={index === 0 ? "one-time-code" : "off"}
-                  maxLength={1}
-                  value={digit}
-                  aria-label={`Digit ${index + 1}`}
-                  onChange={(event) => setDigit(index, event.target.value)}
-                  onKeyDown={(event) => handleKeyDown(event, index)}
-                />
-              ))}
+            <div className="input-group">
+              <label>Target Verification Classification Class</label>
+              <select 
+                value={expectedType} 
+                onChange={(e) => setExpectedType(e.target.value)}
+                disabled={loading}
+                style={{ width: "100%", padding: "10px", borderRadius: "6px", border: "1px solid #ccc" }}
+              >
+                <option value="valid_id">Valid Student ID Card</option>
+                <option value="authorization letter">Official Authorization Letter</option>
+              </select>
             </div>
 
-            {message && (
-              <p className="register-message" role="status">
-                {message}
+            <div className="input-group" style={{ marginTop: "15px" }}>
+              <label>Expected Verification Profile Names</label>
+              <input 
+                type="text" 
+                placeholder="e.g. Juan Dela Cruz, Maria Santos (Comma-separated)" 
+                required 
+                value={studentNames} 
+                onChange={(e) => setStudentNames(e.target.value)} 
+                disabled={loading} 
+              />
+            </div>
+
+            <div className="input-group" style={{ marginTop: "15px" }}>
+              <label>Upload Document Capture Screenshot Image (JPG/PNG only, Max 5MB)</label>
+              <input 
+                type="file" 
+                accept="image/jpeg, image/png"
+                required 
+                onChange={handleFileChange} 
+                disabled={loading} 
+                style={{ border: "none", padding: "5px 0" }}
+              />
+            </div>
+
+            {errorBanner && (
+              <p className="form-message" style={{ color: "#b4232c", fontWeight: "bold", margin: "15px 0" }}>
+                 {errorBanner}
               </p>
             )}
 
-            <button className="register-button" type="submit">
-              Verify
+            <button 
+              type="submit" 
+              className="login-button" 
+              disabled={loading || !selectedFile}
+              style={{ marginTop: "20px" }}
+            >
+              {loading ? "Running Computer Vision Matrix..." : "Analyze & Verify Document"}
             </button>
           </form>
 
-          <p className="back-to-login">
-            Did not get it?{" "}
-            {seconds > 0 ? (
-              <span>Resend in {clock}</span>
-            ) : (
-              <button
-                type="button"
-                className="verify-resend"
-                onClick={handleResend}
-              >
-                Resend code
-              </button>
-            )}{" "}
-            · <a href="/register">Use a different email</a>
-          </p>
+          {/* OCR RESULT VERDICT ANALYTICS INFERENCE PANEL */}
+          {verdictSheet && (
+            <div style={{ marginTop: "30px", padding: "20px", borderRadius: "8px", borderLeft: `5px solid ${verdictSheet.verdict === "accepted" ? "#10b981" : "#b4232c"}`, background: "#f9fafb" }}>
+              <h2 style={{ fontSize: "18px", margin: "0 0 10px 0", color: verdictSheet.verdict === "accepted" ? "#10b981" : "#b4232c" }}>
+                {verdictSheet.verdict === "accepted" ? "✅ Document Verified & Accepted" : "❌ Document Inspection Rejected"}
+              </h2>
+
+              {verdictSheet.readable === false ? (
+                <p style={{ margin: 0, fontSize: "14px" }}>{verdictSheet.reasons?.[0]}</p>
+              ) : (
+                <div style={{ fontSize: "14px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <p><strong>Detected Structural Type:</strong> <span className="misu-badge" style={{ padding: "3px 8px", fontSize: "12px" }}>{verdictSheet.detected_type}</span> ({Math.round(verdictSheet.type_confidence * 100)}% match confidence)</p>
+                  
+                  <div>
+                    <strong style={{ display: "block", marginBottom: "5px" }}>Fuzzy String Name Match Scorecard Grid:</strong>
+                    <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                      {verdictSheet.name_scores?.map((scoreObj, idx) => (
+                        <li key={idx}>
+                          <b>{scoreObj.name}</b>: {scoreObj.score}% token match similarity 
+                          <span style={{ marginLeft: "8px", color: scoreObj.score >= 85 ? "#10b981" : "#b4232c", fontWeight: "bold" }}>
+                            ({scoreObj.score >= 85 ? "Pass" : "Fail"})
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {verdictSheet.reasons?.length > 0 && (
+                    <div style={{ marginTop: "10px", padding: "10px", background: "#fef2f2", borderRadius: "6px" }}>
+                      <strong style={{ color: "#b4232c", display: "block", marginBottom: "4px" }}>System Rejection Log Flags:</strong>
+                      {verdictSheet.reasons.map((r, idx) => <p key={idx} style={{ margin: 0, color: "#b4232c", fontSize: "13px" }}>• {r}</p>)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </main>
 

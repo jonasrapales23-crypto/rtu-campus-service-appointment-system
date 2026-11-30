@@ -427,7 +427,6 @@ app.post("/auth/forgot-password", async (req, res) => {
 app.post("/api/auth/register", async (req, res) => {
   const { studentNumber, fullName, email, password } = req.body;
 
-  // 1. Strict missing input check bounds
   if (!studentNumber || !fullName || !email || !password) {
     return res.status(400).json({ error: "All input fields are required to create a profile." });
   }
@@ -436,22 +435,48 @@ app.post("/api/auth/register", async (req, res) => {
   const cleanName = String(fullName).trim();
   const cleanEmail = String(email).trim().toLowerCase();
 
-  // 2. Strict pattern validation layout matching the dynamic RTU sequence (20xx-xxxxx)
   const studentPattern = /^20\d{2}-\d{5,6}$/;
   if (!studentPattern.test(cleanNumber)) {
     return res.status(400).json({ error: "Invalid ID format. Must precisely follow the 20xx-xxxxxx layout." });
   }
 
-  // 3. Clean email structure pattern validator constraint wrapper
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailPattern.test(cleanEmail)) {
     return res.status(400).json({ error: "Please provide a valid university email address structure." });
   }
 
   try {
+    const nameParts = cleanName.split(" ");
+    const firstName = nameParts[0] || "";
+    const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : "";
+
+    const nlpResponse = await fetch("http://127.0.0", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ 
+        email: cleanEmail,
+        first_name: firstName,
+        last_name: lastName
+      })
+    });
+
+    if (nlpResponse.ok) {
+      const nlpData = await nlpResponse.json();
+      
+      // If the model rejects a throwaway domain or flags randomized keyboard spam, abort execution
+      if (nlpData.verdict === "reject" || nlpData.verdict === "review") {
+        return res.status(400).json({ 
+          error: `Security Halt: Registration denied. Reasons: ${nlpData.reasons.join(", ")}` 
+        });
+      }
+    }
+  } catch (nlpErr) {
+    console.warn("[NLP Service Warning] Python server on port 8000 is offline. Proceeding via regex fallback parameters.");
+  }
+
+  try {
     await db.query("START TRANSACTION");
 
-    // 4. Secure block verification checkpoint against duplicate row cells
     const [existingUsers] = await db.query(
       "SELECT id FROM users WHERE student_id_number = ? OR email = ?", 
       [cleanNumber, cleanEmail]
@@ -462,7 +487,6 @@ app.post("/api/auth/register", async (req, res) => {
       return res.status(400).json({ error: "This Student ID number or email address is already registered." });
     }
 
-    // 5. Execute secure row write sequence directly to the physical database columns schema matrix
     const [result] = await db.query(
       "INSERT INTO users (student_id_number, name, email, password, role) VALUES (?, ?, ?, ?, 'student')",
       [cleanNumber, cleanName, cleanEmail, password]
@@ -470,7 +494,6 @@ app.post("/api/auth/register", async (req, res) => {
 
     const newUserId = result.insertId;
 
-    // 6. Write tracking logs cleanly into our system activity audit trail sheets
     await db.query(
       'INSERT INTO audit_logs (action, details, ip_address) VALUES ("STUDENT_REGISTRATION", ?, ?)',
       [`Student registration success: ${cleanName} (${cleanNumber})`, req.ip]
@@ -478,7 +501,6 @@ app.post("/api/auth/register", async (req, res) => {
 
     await db.query("COMMIT");
 
-    // 7. Return safe, clean authenticated parameters payload data back down to the user workspace container
     return res.status(201).json({
       success: true,
       role: "student",
@@ -511,6 +533,23 @@ app.put("/api/appointments/:id/cancel", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// 10. RESCHEDULE LOGIC
+app.put("/api/appointments/:id/reschedule", async (req, res) => {
+  const { id } = req.params;
+  const { date, time } = req.body;
+  try {
+    await db.query("START TRANSACTION");
+    await db.query("UPDATE appointments SET appointment_date = ?, time_slot = ? WHERE id = ?", [date, time, id]);
+    await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("RESCHEDULE_APPOINTMENT", ?, ?)', [`Appointment ID ${id} shifted to ${date} at ${time}.`, req.ip]);
+    await db.query("COMMIT");
+    res.json({ success: true });
+  } catch (err) {
+    await db.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
+  }
+});
+
 
 // 10. RESCHEDULE LOGIC
 app.put("/api/appointments/:id/reschedule", async (req, res) => {
@@ -642,3 +681,5 @@ app.put("/api/admin/sub-services/batch", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+app.listen(PORT, () => console.log(`Backend Server running on port ${PORT}`));
