@@ -4,19 +4,13 @@ import { createAppointment } from "../../services/appointments.js";
 import "../../styles/Login.css";
 import "../../styles/hsu.css";
 import "../../styles/misu.css";
-import {
-  Receipt,
-  FileText,
-  ClipboardList,
-  IdCard,
-} from "lucide-react";
+import { Receipt, FileText, ClipboardList, IdCard } from "lucide-react";
 
 const services = [
   {
     id: "receipt",
     title: "Receipt",
-    description:
-      "Request a first-time receipt or reprint an existing receipt.",
+    description: "Request a first-time receipt or reprint an existing receipt.",
     icon: <Receipt size={20} strokeWidth={1.8} />,
   },
   {
@@ -45,10 +39,7 @@ for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
   const minute = minutes % 60;
   const period = hour >= 12 ? "PM" : "AM";
   const displayHour = hour % 12 || 12;
-
-  timeSlots.push(
-    `${displayHour}:${String(minute).padStart(2, "0")} ${period}`
-  );
+  timeSlots.push(`${displayHour}:${String(minute).padStart(2, "0")} ${period}`);
 }
 
 function formatDate(date) {
@@ -92,28 +83,12 @@ function Calendar({ selectedDate, onSelectDate }) {
   return (
     <div className="hsu-calendar">
       <div className="hsu-calendar-header">
-        <button
-          type="button"
-          onClick={() => changeMonth(-1)}
-          disabled={year === today.getFullYear() && month === today.getMonth()}
-          aria-label="Previous month"
-        >
-          ‹
-        </button>
-        <h3>
-          {visibleMonth.toLocaleDateString("en-US", {
-            month: "long",
-            year: "numeric",
-          })}
-        </h3>
-        <button type="button" onClick={() => changeMonth(1)} aria-label="Next month">
-          ›
-        </button>
+        <button type="button" onClick={() => changeMonth(-1)} disabled={year === today.getFullYear() && month === today.getMonth()} aria-label="Previous month">‹</button>
+        <h3>{visibleMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h3>
+        <button type="button" onClick={() => changeMonth(1)} aria-label="Next month">›</button>
       </div>
       <div className="hsu-weekdays">
-        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
-          <span key={`${day}-${index}`}>{day}</span>
-        ))}
+        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
       </div>
       <div className="hsu-calendar-days">
         {days.map((day, index) => {
@@ -122,13 +97,7 @@ function Calendar({ selectedDate, onSelectDate }) {
           const disabled = date < today;
           const selected = getDateKey(date) === getDateKey(selectedDate);
           return (
-            <button
-              key={day}
-              type="button"
-              disabled={disabled}
-              className={selected ? "selected" : ""}
-              onClick={() => onSelectDate(date)}
-            >
+            <button key={day} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>
               {day}
             </button>
           );
@@ -137,7 +106,6 @@ function Calendar({ selectedDate, onSelectDate }) {
     </div>
   );
 }
-
 export default function Misu() {
   const [step, setStep] = useState("services");
   const [selectedService, setSelectedService] = useState(null);
@@ -178,6 +146,7 @@ export default function Misu() {
     setForm((previous) => ({ ...previous, [name]: value }));
     if (name === "requestType") setUploadedFile(null);
   }
+
   async function confirmAppointment(event) {
     event.preventDefault();
 
@@ -199,20 +168,20 @@ export default function Misu() {
     try {
       const activeServiceString = selectedService.title;
 
-      // 🟢 Hook into full-stack database connector engine
+      // Connect dynamically with the full-stack database connector engine
       const appointment = await createAppointment({
         officeCode: "MISU",
         service: activeServiceString,
         date: getDateKey(selectedDate),
         time: selectedTime,
         student: {
-          name: form.fullName,
-          program: form.studentNumber
+          name: form.fullName.trim(),
+          program: form.studentNumber.trim()
         },
         feeText: "No fee"
       });
 
-      // Redirect directly to your perfect control number ticketing view
+      // Redirect securely straight to your primary control number ticket viewer page matrix
       window.location.href = `/ticket?id=${encodeURIComponent(appointment.id)}&service=${encodeURIComponent(activeServiceString)}`;
     } catch (err) {
       alert("Server Write Exception: " + err.message);
@@ -230,7 +199,7 @@ export default function Misu() {
           <p>Request your receipts, grade slips, registration forms, and student ID services.</p>
         </header>
 
-        {/* SERVICE SELECTION */}
+        {/* STEP 1: SERVICE SELECTION GRID LAYOUT */}
         {step === "services" && (
           <>
             <div className="hsu-step-heading">
@@ -244,22 +213,22 @@ export default function Misu() {
                 <p>Choose the service you need to continue.</p>
               </div>
 
-              {services.map((service) => (
-                <button type="button" className="hsu-service-option" key={service.id} onClick={() => chooseService(service)}>
-                  <span className="hsu-service-icon">{service.icon}</span>
-                  <span className="hsu-service-copy">
-                    <strong>{service.title}</strong>
-                    <small>{service.description}</small>
-                  </span>
-                  <span className="hsu-service-arrow">›</span>
-                </button>
-              ))}
+              <div className="srau-service-list">
+                {services.map((service) => (
+                  <button type="button" className="hsu-service-option" key={service.id} onClick={() => chooseService(service)}>
+                    <span className="hsu-service-icon" aria-hidden="true">{service.icon}</span>
+                    <span className="hsu-service-copy">
+                      <strong>{service.title}</strong>
+                      <small>{service.description}</small>
+                    </span>
+                    <span className="hsu-service-arrow">›</span>
+                  </button>
+                ))}
+              </div>
             </section>
           </>
         )}
-
-        {/* BOOKING DETAILS AND SCHEDULE */}
-        {step === "booking" && selectedService && (
+          {step === "booking" && selectedService && (
           <>
             <div className="hsu-step-heading">
               <button type="button" className="hsu-back-button" onClick={() => setStep("services")} aria-label="Back to services">‹</button>
@@ -267,7 +236,7 @@ export default function Misu() {
             </div>
 
             <form className="hsu-booking-form" onSubmit={confirmAppointment}>
-              {/* STUDENT DETAILS */}
+              {/* STUDENT RECORD DETAILS GROUP */}
               <section className="hsu-panel hsu-details-form">
                 <div className="hsu-panel-heading">
                   <h2>1 · Your details</h2>
@@ -285,7 +254,7 @@ export default function Misu() {
                   </label>
                 </div>
 
-                {/* RECEIPT REQUEST TYPE */}
+                {/* DYNAMIC RECEIPT REQUEST TOGGLES */}
                 {selectedService.id === "receipt" && (
                   <div className="misu-extra-field">
                     <label htmlFor="receiptType">Receipt Request Type *</label>
@@ -299,7 +268,7 @@ export default function Misu() {
                   </div>
                 )}
 
-                {/* ID REQUEST TYPE */}
+                {/* DYNAMIC ID REQUEST TOGGLES */}
                 {selectedService.id === "id" && (
                   <div className="misu-extra-field">
                     <label htmlFor="idType">ID Request Type *</label>
@@ -313,7 +282,7 @@ export default function Misu() {
                   </div>
                 )}
 
-                {/* CONDITIONAL FILE UPLOAD */}
+                {/* CONDITIONAL SPECIFIC UPLOAD BLOCKS */}
                 {needsUpload && (
                   <div className="misu-upload-field">
                     <label htmlFor="misuDocument">{uploadTitle} *</label>
@@ -324,7 +293,7 @@ export default function Misu() {
                 )}
               </section>
 
-              {/* DATE AND TIME */}
+              {/* DATE AND TIME SLOTS GRIDS */}
               <section className="hsu-panel hsu-schedule-panel">
                 <div className="hsu-panel-heading">
                   <h2>2 · Pick a date and time</h2>
