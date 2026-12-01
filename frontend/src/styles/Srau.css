@@ -1,7 +1,8 @@
-
 .srau-main {
   box-sizing: border-box;
 }
+
+/* Service selection */
 
 .srau-service-list {
   display: flex;
@@ -9,11 +10,7 @@
   gap: 8px;
 }
 
-.srau-service-icon {
-  font-size: 11px !important;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-}
+/* Academic level and fees */
 
 .srau-level-select {
   box-sizing: border-box;
@@ -43,6 +40,8 @@
   line-height: 1.6;
 }
 
+/* Document uploads */
+
 .srau-upload-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -50,8 +49,8 @@
 }
 
 .srau-upload-box {
-  box-sizing: border-box;
   position: relative;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -96,12 +95,29 @@
   font-weight: 600;
 }
 
+.upload-note,
+.upload-file-name,
+.upload-action {
+  overflow-wrap: anywhere;
+}
+
 .srau-claimant-extra {
   display: flex;
   flex-direction: column;
   gap: 14px;
   margin-top: 14px;
 }
+
+/* Pickup schedule */
+
+.srau-booking-schedule {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.75fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: 16px;
+}
+
+/* Validation message */
 
 .srau-message {
   margin: 0;
@@ -113,12 +129,7 @@
   line-height: 1.5;
 }
 
-.hsu-booking-form-schedule {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.75fr) minmax(0, 1.5fr);
-  align-items: start;
-  gap: 16px;
-}
+/* Generated ticket */
 
 .srau-ticket-files {
   margin: 12px 0;
@@ -139,15 +150,142 @@
   color: #102b57;
 }
 
+/* =================================
+   RESPONSIVE LAYOUT
+================================= */
+
 @media (max-width: 650px) {
+  .srau-main {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .srau-main .hsu-page-heading h1 {
+    font-size: 19px;
+    line-height: 1.35;
+  }
+
+  .srau-service-list {
+    gap: 10px;
+  }
+
+  .srau-main .hsu-service-option {
+    min-height: 70px;
+    padding: 12px 10px;
+  }
+
+  .srau-main .hsu-service-copy strong {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .srau-main .hsu-service-copy small {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .srau-fee-note {
+    font-size: 12px;
+  }
+
   .srau-upload-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .srau-upload-box {
+    min-height: 145px;
+    padding: 16px;
+    font-size: 12px;
+  }
+
+  .srau-upload-box strong {
+    font-size: 12px;
+  }
+
+  .srau-upload-box .upload-note,
+  .srau-upload-box .upload-file-name {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .srau-level-select {
+    min-height: 42px;
+    font-size: 12px;
+  }
+
+  .srau-booking-schedule {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .srau-main .hsu-calendar {
+    width: 100%;
+    padding: 12px;
+  }
+
+  .srau-main .hsu-calendar-days button,
+  .srau-main .hsu-calendar-days span {
+    height: 36px;
+    font-size: 12px;
+  }
+
+  .srau-main .hsu-weekdays {
+    font-size: 11px;
+  }
+
+  .srau-main .hsu-time-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: none;
+  }
+
+  .srau-main .hsu-time-grid button {
+    min-height: 42px;
+    padding: 8px 5px;
+    font-size: 11px;
+  }
+
+  .srau-main .hsu-booking-submit {
+    width: 100%;
+  }
+
+  .srau-main .hsu-booking-submit button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .srau-ticket-files {
+    text-align: left;
+  }
+
+  .srau-main .hsu-ticket-actions {
+    flex-direction: column;
+  }
+
+  .srau-main .hsu-ticket-actions button {
+    width: 100%;
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 380px) {
+  .srau-main .hsu-time-grid {
     grid-template-columns: 1fr;
   }
 
-  .hsu-booking-form-schedule {
-    grid-template-columns: 1fr;
+  .srau-main .hsu-step-heading h2 {
+    font-size: 13px;
+  }
+
+  .srau-main .hsu-panel {
+    padding: 10px;
   }
 }
+
+/* =================================
+   PRINT
+================================= */
 
 @media print {
   .srau-main {

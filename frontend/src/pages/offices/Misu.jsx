@@ -10,6 +10,10 @@ import {
   IdCard,
 } from "lucide-react";
 
+/* =================================
+   AVAILABLE SERVICES
+================================= */
+
 const services = [
   {
     id: "receipt",
@@ -38,7 +42,10 @@ const services = [
   },
 ];
 
-// Same time-slot generation as HSU.
+/* =================================
+   APPOINTMENT TIME SLOTS
+================================= */
+
 const timeSlots = [];
 
 for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
@@ -51,6 +58,10 @@ for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
     `${displayHour}:${String(minute).padStart(2, "0")} ${period}`
   );
 }
+
+/* =================================
+   DATE HELPERS
+================================= */
 
 function formatDate(date) {
   return date.toLocaleDateString("en-US", {
@@ -69,7 +80,10 @@ function getDateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
-// Same calendar design and behavior as HSU.
+/* =================================
+   CALENDAR COMPONENT
+================================= */
+
 function Calendar({ selectedDate, onSelectDate }) {
   const [visibleMonth, setVisibleMonth] = useState(
     new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
@@ -157,7 +171,15 @@ function Calendar({ selectedDate, onSelectDate }) {
   );
 }
 
+/* =================================
+   MISU PAGE
+================================= */
+
 export default function Misu() {
+  /* ---------------------------------
+     STATE
+  --------------------------------- */
+
   const [step, setStep] = useState("services");
   const [selectedService, setSelectedService] = useState(null);
 
@@ -178,6 +200,10 @@ export default function Misu() {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [ticketNumber, setTicketNumber] = useState("");
 
+  /* ---------------------------------
+     DERIVED VALUES
+  --------------------------------- */
+
   const selectedDateLabel = useMemo(
     () => formatDate(selectedDate),
     [selectedDate]
@@ -193,6 +219,21 @@ export default function Misu() {
     selectedService?.id === "receipt"
       ? "Upload a copy/photo of your old receipt"
       : "Upload your Affidavit of Loss";
+
+  const requestTypeLabel =
+    selectedService?.id === "receipt"
+      ? form.requestType === "reprint"
+        ? "Receipt Reprint"
+        : "First-time Receipt"
+      : selectedService?.id === "id"
+      ? form.requestType === "replacement"
+        ? "Replacement ID"
+        : "First-time ID"
+      : "";
+
+  /* ---------------------------------
+     EVENT HANDLERS
+  --------------------------------- */
 
   function chooseService(service) {
     setSelectedService(service);
@@ -217,10 +258,18 @@ export default function Misu() {
       [name]: value,
     }));
 
-    // Clear the uploaded file when changing request type.
     if (name === "requestType") {
       setUploadedFile(null);
     }
+  }
+
+  function handleFileChange(event) {
+    setUploadedFile(event.target.files?.[0] || null);
+  }
+
+  function handleDateSelect(date) {
+    setSelectedDate(date);
+    setSelectedTime("");
   }
 
   function confirmAppointment(event) {
@@ -272,13 +321,17 @@ export default function Misu() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  /* ---------------------------------
+     PAGE CONTENT
+  --------------------------------- */
+
   return (
     <div className="site-shell">
       <Navbar />
 
       <main className="hsu-main misu-main">
-
         {/* PAGE HEADING */}
+
         {step !== "ticket" && (
           <header className="hsu-page-heading">
             <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
@@ -293,6 +346,7 @@ export default function Misu() {
         )}
 
         {/* SERVICE SELECTION */}
+
         {step === "services" && (
           <>
             <div className="hsu-step-heading">
@@ -338,6 +392,7 @@ export default function Misu() {
         )}
 
         {/* BOOKING DETAILS AND SCHEDULE */}
+
         {step === "booking" && selectedService && (
           <>
             <div className="hsu-step-heading">
@@ -358,6 +413,7 @@ export default function Misu() {
               onSubmit={confirmAppointment}
             >
               {/* STUDENT DETAILS */}
+
               <section className="hsu-panel hsu-details-form">
                 <div className="hsu-panel-heading">
                   <h2>1 · Your details</h2>
@@ -391,6 +447,7 @@ export default function Misu() {
                 </div>
 
                 {/* RECEIPT REQUEST TYPE */}
+
                 {selectedService.id === "receipt" && (
                   <div className="misu-extra-field">
                     <label htmlFor="receiptType">
@@ -422,6 +479,7 @@ export default function Misu() {
                 )}
 
                 {/* ID REQUEST TYPE */}
+
                 {selectedService.id === "id" && (
                   <div className="misu-extra-field">
                     <label htmlFor="idType">
@@ -453,6 +511,7 @@ export default function Misu() {
                 )}
 
                 {/* CONDITIONAL FILE UPLOAD */}
+
                 {needsUpload && (
                   <div className="misu-upload-field">
                     <label htmlFor="misuDocument">
@@ -463,11 +522,7 @@ export default function Misu() {
                       id="misuDocument"
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={(event) =>
-                        setUploadedFile(
-                          event.target.files?.[0] || null
-                        )
-                      }
+                      onChange={handleFileChange}
                       required
                     />
 
@@ -485,6 +540,7 @@ export default function Misu() {
               </section>
 
               {/* DATE AND TIME */}
+
               <section className="hsu-panel hsu-schedule-panel">
                 <div className="hsu-panel-heading">
                   <h2>2 · Pick a date and time</h2>
@@ -496,14 +552,11 @@ export default function Misu() {
 
                 <div className="hsu-schedule-content">
                   <div className="hsu-calendar-column">
-  <Calendar
-    selectedDate={selectedDate}
-    onSelectDate={(date) => {
-      setSelectedDate(date);
-      setSelectedTime("");
-    }}
-  />
-</div>
+                    <Calendar
+                      selectedDate={selectedDate}
+                      onSelectDate={handleDateSelect}
+                    />
+                  </div>
 
                   <div className="hsu-time-column">
                     <h3>{selectedDateLabel}</h3>
@@ -545,6 +598,7 @@ export default function Misu() {
         )}
 
         {/* GENERATED TICKET */}
+
         {step === "ticket" && selectedService && (
           <section className="hsu-ticket-page">
             <h1>Your ticket</h1>
@@ -554,21 +608,23 @@ export default function Misu() {
               <h2>{ticketNumber}</h2>
 
               <div className="hsu-ticket-details">
-                <p><strong>MANAGEMENT INFORMATION SYSTEMS UNIT</strong></p>
-                <p>{selectedService.title}</p>
                 <p>
-                  Request type:{" "}
-                  {form.requestType === "reprint"
-                    ? "Receipt Reprint"
-                    : form.requestType === "replacement"
-                    ? "Replacement ID"
-                    : "First-time Request"}
+                  <strong>
+                    MANAGEMENT INFORMATION SYSTEMS UNIT
+                  </strong>
                 </p>
+                <p>{selectedService.title}</p>
+
+                {requestTypeLabel && (
+                  <p>Request type: {requestTypeLabel}</p>
+                )}
+
                 <p>{form.fullName}</p>
                 <p>{form.studentNumber}</p>
                 <p>
                   {formatDate(selectedDate)} · {selectedTime}
                 </p>
+
                 {uploadedFile && (
                   <p>Uploaded document: {uploadedFile.name}</p>
                 )}

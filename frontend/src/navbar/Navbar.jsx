@@ -85,7 +85,9 @@ export default function Navbar({ activePage = "", accountType = "student", admin
         <button className="logout-button" type="button" onClick={handleLogout}>Logout</button>
       </nav>
       {menuOpen && <nav id="nav-drawer" className="nav-drawer" aria-label="Mobile navigation">
-        <a href="/home">Home</a><a href="/appointments">My Appointments</a><a href="/appointments?tab=history">History</a>
+        <a href="/home" onClick={() => setMenuOpen(false)}>Home</a>
+<a href="/home#about" onClick={() => setMenuOpen(false)}>About</a>
+<a href="/appointments" onClick={() => setMenuOpen(false)}>My Appointments</a><a href="/appointments?tab=history">History</a>
         <button type="button" className="drawer-permission-toggle" aria-expanded={permissionOpen}
           onClick={() => setPermissionOpen((open) => !open)}>Change acc perm ▾</button>
         {permissionOpen && <><a className="drawer-permission-option" href="/srau-admin" role="menuitem" onClick={() => { setPermissionOpen(false); setMenuOpen(false); }}>SRAU admin</a><a className="drawer-permission-option" href="/misu-admin" role="menuitem" onClick={() => { setPermissionOpen(false); setMenuOpen(false); }}>MISU admin</a><a className="drawer-permission-option" href="/hsu-admin" role="menuitem" onClick={() => { setPermissionOpen(false); setMenuOpen(false); }}>HSU admin</a><a className="drawer-permission-option" href="/bau-admin" role="menuitem" onClick={() => { setPermissionOpen(false); setMenuOpen(false); }}>BAU admin</a><a className="drawer-permission-option" href="/super-admin" role="menuitem" onClick={() => { setPermissionOpen(false); setMenuOpen(false); }}>Super Admin</a></>}

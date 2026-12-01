@@ -1,9 +1,11 @@
-
 import { useMemo, useState } from "react";
+
 import Navbar from "../../navbar/Navbar.jsx";
+
 import "../../styles/Login.css";
 import "../../styles/hsu.css";
 import "../../styles/Srau.css";
+
 import {
   FileText,
   Award,
@@ -11,29 +13,35 @@ import {
   ScrollText,
 } from "lucide-react";
 
+// Available SRAU services
 const services = [
   {
     id: "tor",
     title: "Transcript of Records",
     description: "Request an official copy of your academic records.",
+    icon: <FileText size={20} strokeWidth={1.8} />,
   },
   {
     id: "certificates",
     title: "Certificates",
     description: "Request school-related certificates.",
+    icon: <Award size={20} strokeWidth={1.8} />,
   },
   {
     id: "ctc",
     title: "CTC / Authentication",
     description: "Request certified true copies or authentication.",
+    icon: <Stamp size={20} strokeWidth={1.8} />,
   },
   {
     id: "diploma",
     title: "Diploma",
     description: "Request a copy or replacement of your diploma.",
+    icon: <ScrollText size={20} strokeWidth={1.8} />,
   },
 ];
 
+// Available pickup time slots
 const timeSlots = [
   { time: "8:00 AM", left: 12 },
   { time: "9:00 AM", left: 9 },
@@ -44,6 +52,7 @@ const timeSlots = [
   { time: "1:30 PM", left: 8 },
 ];
 
+// Add working days, excluding Saturdays and Sundays
 function addWorkingDays(date, count) {
   const result = new Date(
     date.getFullYear(),
@@ -64,6 +73,7 @@ function addWorkingDays(date, count) {
   return result;
 }
 
+// Format date for display
 function formatDate(date) {
   return date.toLocaleDateString("en-US", {
     weekday: "long",
@@ -73,6 +83,7 @@ function formatDate(date) {
   });
 }
 
+// Get date in YYYY-MM-DD format
 function getDateKey(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -81,6 +92,7 @@ function getDateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
+// Reusable document upload component
 function UploadBox({ title, note, file, onChange }) {
   return (
     <label className="srau-upload-box">
@@ -109,6 +121,7 @@ function UploadBox({ title, note, file, onChange }) {
   );
 }
 
+// Reusable pickup calendar component
 function Calendar({ selectedDate, onSelectDate, earliestPickup }) {
   const [visibleMonth, setVisibleMonth] = useState(
     () =>
@@ -192,7 +205,8 @@ function Calendar({ selectedDate, onSelectDate, earliestPickup }) {
           date.setHours(0, 0, 0, 0);
 
           const disabled = date < earliestPickup;
-          const selected = getDateKey(date) === getDateKey(selectedDate);
+          const selected =
+            getDateKey(date) === getDateKey(selectedDate);
 
           return (
             <button
@@ -213,31 +227,42 @@ function Calendar({ selectedDate, onSelectDate, earliestPickup }) {
 }
 
 export default function Srau() {
+  // Page navigation
   const [step, setStep] = useState("services");
+
+  // Selected service
   const [service, setService] = useState(services[0]);
   const [torLevel, setTorLevel] = useState("College");
 
+  // Required document uploads
   const [validId, setValidId] = useState(null);
   const [requiredDocument, setRequiredDocument] = useState(null);
 
+  // Claimant information
   const [claimant, setClaimant] = useState("");
   const [authorizationLetter, setAuthorizationLetter] = useState(null);
   const [receiverId, setReceiverId] = useState(null);
   const [receiverName, setReceiverName] = useState("");
 
+  // Pickup schedule
   const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+
     return addWorkingDays(today, 5);
   });
 
   const [selectedTime, setSelectedTime] = useState("9:00 AM");
+
+  // Ticket and validation
   const [ticketNumber, setTicketNumber] = useState("");
   const [message, setMessage] = useState("");
 
+  // Current date and earliest available pickup
   const today = useMemo(() => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
+
     return date;
   }, []);
 
@@ -248,31 +273,37 @@ export default function Srau() {
 
   const selectedDateLabel = formatDate(selectedDate);
 
-  const fee = service.id === "tor"
-    ? torLevel === "College"
-      ? 380
-      : torLevel === "Master's"
-        ? 530
-        : 780
-    : service.id === "ctc"
-      ? 150
-      : service.id === "certificates"
+  // Calculate document fee
+  const fee =
+    service.id === "tor"
+      ? torLevel === "College"
+        ? 380
+        : torLevel === "Master's"
+          ? 530
+          : 780
+      : service.id === "ctc"
         ? 150
-        : 500;
+        : service.id === "certificates"
+          ? 150
+          : 500;
 
+  // Select a service and proceed to booking
   function chooseService(item) {
     setService(item);
     setStep("booking");
     setMessage("");
     setSelectedTime("9:00 AM");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Handle uploaded files
   function updateFile(setter, event) {
     setter(event.target.files?.[0] || null);
     setMessage("");
   }
 
+  // Validate the request and generate a ticket
   function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
@@ -305,9 +336,11 @@ export default function Srau() {
 
     setTicketNumber(`SRAU-${randomNumber}`);
     setStep("ticket");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Reset the form and return to the services page
   function startOver() {
     setStep("services");
     setService(services[0]);
@@ -323,6 +356,7 @@ export default function Srau() {
 
     setSelectedDate(earliestPickup);
     setSelectedTime("9:00 AM");
+
     setTicketNumber("");
     setMessage("");
 
@@ -337,7 +371,9 @@ export default function Srau() {
         {step !== "ticket" && (
           <header className="hsu-page-heading">
             <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
+
             <h1>University Registrar's Office (SRAU)</h1>
+
             <p>
               Request your academic documents and schedule your pickup
               through the University Registrar's Office.
@@ -345,6 +381,7 @@ export default function Srau() {
           </header>
         )}
 
+        {/* SERVICE SELECTION */}
         {step === "services" && (
           <>
             <div className="hsu-step-heading">
@@ -355,6 +392,7 @@ export default function Srau() {
               >
                 ‹
               </button>
+
               <h2>Select a service</h2>
             </div>
 
@@ -373,19 +411,11 @@ export default function Srau() {
                     onClick={() => chooseService(item)}
                   >
                     <span
-  className="hsu-service-icon srau-service-icon"
-  aria-hidden="true"
->
-  {item.id === "tor" ? (
-    <FileText size={20} strokeWidth={1.8} />
-  ) : item.id === "certificates" ? (
-    <Award size={20} strokeWidth={1.8} />
-  ) : item.id === "ctc" ? (
-    <Stamp size={20} strokeWidth={1.8} />
-  ) : (
-    <ScrollText size={20} strokeWidth={1.8} />
-  )}
-</span>
+                      className="hsu-service-icon srau-service-icon"
+                      aria-hidden="true"
+                    >
+                      {item.icon}
+                    </span>
 
                     <span className="hsu-service-copy">
                       <strong>{item.title}</strong>
@@ -400,6 +430,7 @@ export default function Srau() {
           </>
         )}
 
+        {/* DOCUMENT BOOKING */}
         {step === "booking" && (
           <>
             <div className="hsu-step-heading">
@@ -410,10 +441,12 @@ export default function Srau() {
               >
                 ‹
               </button>
+
               <h2>Complete your document request</h2>
             </div>
 
             <form className="hsu-booking-form" onSubmit={handleSubmit}>
+              {/* SELECTED SERVICE */}
               <section className="hsu-panel">
                 <div className="hsu-panel-heading">
                   <h2>1 · Selected service</h2>
@@ -423,6 +456,7 @@ export default function Srau() {
                 {service.id === "tor" && (
                   <label className="hsu-form-field">
                     <span>Academic Level *</span>
+
                     <select
                       className="srau-level-select"
                       value={torLevel}
@@ -445,9 +479,11 @@ export default function Srau() {
                 </div>
               </section>
 
+              {/* DOCUMENT REQUIREMENTS */}
               <section className="hsu-panel">
                 <div className="hsu-panel-heading">
                   <h2>2 · Upload requirements</h2>
+
                   <p>
                     Upload clear copies of the required documents.
                     Accepted files: PDF, JPG, JPEG, and PNG.
@@ -473,14 +509,20 @@ export default function Srau() {
                 </div>
               </section>
 
+              {/* CLAIMANT INFORMATION */}
               <section className="hsu-panel">
                 <div className="hsu-panel-heading">
                   <h2>3 · Who will claim the document?</h2>
-                  <p>Select who will personally pick up the requested document.</p>
+
+                  <p>
+                    Select who will personally pick up the requested
+                    document.
+                  </p>
                 </div>
 
                 <label className="hsu-form-field">
                   <span>Claimant *</span>
+
                   <select
                     className="srau-level-select"
                     value={claimant}
@@ -490,9 +532,15 @@ export default function Srau() {
                     }}
                     required
                   >
-                    <option value="">Select who will claim the document</option>
+                    <option value="">
+                      Select who will claim the document
+                    </option>
+
                     <option value="me">I will claim it myself</option>
-                    <option value="someone-else">Someone else will claim it</option>
+
+                    <option value="someone-else">
+                      Someone else will claim it
+                    </option>
                   </select>
                 </label>
 
@@ -512,16 +560,21 @@ export default function Srau() {
                         title="Receiver's valid ID *"
                         note="Upload the receiver's valid ID"
                         file={receiverId}
-                        onChange={(event) => updateFile(setReceiverId, event)}
+                        onChange={(event) =>
+                          updateFile(setReceiverId, event)
+                        }
                       />
                     </div>
 
                     <label className="hsu-form-field">
                       <span>Full name of the receiver *</span>
+
                       <input
                         type="text"
                         value={receiverName}
-                        onChange={(event) => setReceiverName(event.target.value)}
+                        onChange={(event) =>
+                          setReceiverName(event.target.value)
+                        }
                         placeholder="Enter receiver's full name"
                         required
                       />
@@ -530,19 +583,22 @@ export default function Srau() {
                 )}
               </section>
 
+              {/* PICKUP SCHEDULE */}
               <section className="hsu-panel hsu-schedule-panel">
                 <div className="hsu-panel-heading">
                   <h2>4 · Pick a pickup date and time</h2>
+
                   <p>
                     {service.title} · ₱{fee}
                   </p>
+
                   <p>
                     Earliest pickup: {formatDate(earliestPickup)}.
                     Your document needs five working days of processing.
                   </p>
                 </div>
 
-                <div className="hsu-booking-form-schedule">
+                <div className="srau-booking-schedule">
                   <div>
                     <Calendar
                       selectedDate={selectedDate}
@@ -575,7 +631,9 @@ export default function Srau() {
                             }}
                           >
                             {slot.time}
-                            {unavailable ? " · Full" : ` · ${slot.left} left`}
+                            {unavailable
+                              ? " · Full"
+                              : ` · ${slot.left} left`}
                           </button>
                         );
                       })}
@@ -584,12 +642,14 @@ export default function Srau() {
                 </div>
               </section>
 
+              {/* VALIDATION MESSAGE */}
               {message && (
                 <p className="srau-message" role="alert">
                   {message}
                 </p>
               )}
 
+              {/* SUBMIT BUTTON */}
               <div className="hsu-booking-submit">
                 <button type="submit" className="hsu-primary-button">
                   Generate Ticket
@@ -599,29 +659,49 @@ export default function Srau() {
           </>
         )}
 
+        {/* GENERATED TICKET */}
         {step === "ticket" && (
           <section className="hsu-ticket-page">
             <h1>Your pickup ticket</h1>
 
             <div className="hsu-ticket-card">
               <p className="hsu-ticket-label">Control number</p>
+
               <h2>{ticketNumber}</h2>
 
               <div className="hsu-ticket-details">
-                <p><strong>UNIVERSITY REGISTRAR'S OFFICE (SRAU)</strong></p>
+                <p>
+                  <strong>UNIVERSITY REGISTRAR'S OFFICE (SRAU)</strong>
+                </p>
+
                 <p>{service.title}</p>
+
                 {service.id === "tor" && <p>{torLevel} Level</p>}
-                <p>Claimant: {claimant === "me" ? "Self" : receiverName}</p>
-                <p>{selectedDateLabel} · {selectedTime}</p>
+
+                <p>
+                  Claimant: {claimant === "me" ? "Self" : receiverName}
+                </p>
+
+                <p>
+                  {selectedDateLabel} · {selectedTime}
+                </p>
               </div>
 
               <div className="srau-ticket-files">
-                <p><strong>Uploaded requirements</strong></p>
+                <p>
+                  <strong>Uploaded requirements</strong>
+                </p>
+
                 <p>Valid ID: {validId?.name}</p>
+
                 <p>Required document: {requiredDocument?.name}</p>
+
                 {claimant === "someone-else" && (
                   <>
-                    <p>Authorization letter: {authorizationLetter?.name}</p>
+                    <p>
+                      Authorization letter: {authorizationLetter?.name}
+                    </p>
+
                     <p>Receiver's ID: {receiverId?.name}</p>
                   </>
                 )}

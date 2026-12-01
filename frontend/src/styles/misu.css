@@ -80,10 +80,154 @@
   overflow-wrap: anywhere;
 }
 
-/* Responsive layout */
+/* Mobile responsiveness */
 
-@media (max-width: 520px) {
+@media (max-width: 650px) {
+  .misu-main {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .misu-main .hsu-page-heading h1 {
+    font-size: 19px;
+    line-height: 1.35;
+  }
+
+  .misu-main .hsu-page-heading > p:last-child {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* Service selection */
+
+  .misu-main .hsu-service-option {
+    min-height: 70px;
+    padding: 12px 10px;
+    gap: 8px;
+  }
+
+  .misu-main .hsu-service-copy strong {
+    font-size: 12px;
+  }
+
+  .misu-main .hsu-service-copy small {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* Booking form */
+
+  .misu-main .hsu-panel {
+    padding: 14px;
+  }
+
+  .misu-main .hsu-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .misu-extra-field select {
+    min-height: 42px;
+    font-size: 12px;
+  }
+
   .misu-upload-field input[type="file"] {
     font-size: 10px;
+    max-width: 100%;
+  }
+
+  .misu-upload-field small,
+  .misu-requirement-note {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .misu-file-name {
+    overflow-wrap: anywhere;
+  }
+
+  /* Calendar and time slots */
+
+  .misu-main .hsu-schedule-content {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .misu-main .hsu-calendar {
+    width: 100%;
+    padding: 12px;
+  }
+
+  .misu-main .hsu-calendar-days button,
+  .misu-main .hsu-calendar-days span {
+    height: 36px;
+    font-size: 12px;
+  }
+
+  .misu-main .hsu-weekdays {
+    font-size: 11px;
+  }
+
+  .misu-main .hsu-time-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 320px;
+  }
+
+  .misu-main .hsu-time-grid button {
+    min-height: 40px;
+    font-size: 11px;
+  }
+
+  /* Generate ticket button */
+
+  .misu-main .hsu-booking-submit {
+    width: 100%;
+  }
+
+  .misu-main .hsu-booking-submit button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Generated ticket */
+
+  .misu-main .hsu-ticket-card {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 16px;
+  }
+
+  .misu-main .hsu-ticket-details p {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+
+  .misu-main .hsu-ticket-actions {
+    flex-direction: column;
+  }
+
+  .misu-main .hsu-ticket-actions button {
+    width: 100%;
+    min-height: 42px;
+  }
+}
+
+/* Extra-small screens */
+
+@media (max-width: 380px) {
+  .misu-main .hsu-time-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .misu-main .hsu-step-heading h2 {
+    font-size: 13px;
+  }
+
+  .misu-main .hsu-panel {
+    padding: 10px;
+  }
+
+  .misu-main .hsu-ticket-card {
+    padding: 12px;
   }
 }

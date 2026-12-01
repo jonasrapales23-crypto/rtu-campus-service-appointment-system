@@ -1,12 +1,17 @@
 import { useMemo, useState } from "react";
+
 import Navbar from "../../navbar/Navbar.jsx";
+
 import "../../styles/Login.css";
 import "../../styles/hsu.css";
+
 import {
   Stethoscope,
   HeartPulse,
   BadgeCheck,
 } from "lucide-react";
+
+// Available HSU services
 const services = [
   {
     id: "freshmen",
@@ -14,13 +19,16 @@ const services = [
     title: "Medical Assessment for Freshmen",
     duration: 10,
     description: "Medical assessment for incoming freshmen students.",
+    icon: <Stethoscope size={20} strokeWidth={1.8} />,
   },
   {
     id: "internship",
     category: "MEDICAL SERVICES",
     title: "Medical Assessment for Internship (COE/Practice Teaching)",
     duration: 2,
-    description: "Medical assessment required for internship or practice teaching.",
+    description:
+      "Medical assessment required for internship or practice teaching.",
+    icon: <HeartPulse size={20} strokeWidth={1.8} />,
   },
   {
     id: "dental",
@@ -28,9 +36,11 @@ const services = [
     title: "Dental Examination for Freshmen",
     duration: 5,
     description: "Dental examination for incoming freshmen students.",
+    icon: <BadgeCheck size={20} strokeWidth={1.8} />,
   },
 ];
 
+// Generate appointment time slots from 8:00 AM to 4:55 PM
 const timeSlots = [];
 
 for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
@@ -44,6 +54,7 @@ for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
   );
 }
 
+// Format date for display
 function formatDate(date) {
   return date.toLocaleDateString("en-US", {
     weekday: "long",
@@ -53,16 +64,24 @@ function formatDate(date) {
   });
 }
 
+// Get date in YYYY-MM-DD format
 function getDateKey(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
+
   return `${year}-${month}-${day}`;
 }
 
+// Reusable appointment calendar
 function Calendar({ selectedDate, onSelectDate }) {
   const [visibleMonth, setVisibleMonth] = useState(
-    new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
+    () =>
+      new Date(
+        selectedDate.getFullYear(),
+        selectedDate.getMonth(),
+        1
+      )
   );
 
   const today = new Date();
@@ -70,6 +89,7 @@ function Calendar({ selectedDate, onSelectDate }) {
 
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
+
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -126,6 +146,8 @@ function Calendar({ selectedDate, onSelectDate }) {
           }
 
           const date = new Date(year, month, day);
+          date.setHours(0, 0, 0, 0);
+
           const disabled = date < today;
           const selected =
             getDateKey(date) === getDateKey(selectedDate);
@@ -137,6 +159,7 @@ function Calendar({ selectedDate, onSelectDate }) {
               disabled={disabled}
               className={selected ? "selected" : ""}
               onClick={() => onSelectDate(date)}
+              aria-pressed={selected}
             >
               {day}
             </button>
@@ -148,17 +171,23 @@ function Calendar({ selectedDate, onSelectDate }) {
 }
 
 export default function Hsu() {
+  // Page navigation
   const [step, setStep] = useState("services");
+
+  // Selected service
   const [selectedService, setSelectedService] = useState(null);
 
+  // Appointment schedule
   const [selectedDate, setSelectedDate] = useState(() => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
+
     return date;
   });
 
   const [selectedTime, setSelectedTime] = useState("");
 
+  // Student information
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
@@ -170,6 +199,7 @@ export default function Hsu() {
     course: "",
   });
 
+  // Generated ticket
   const [ticketNumber, setTicketNumber] = useState("");
 
   const selectedDateLabel = useMemo(
@@ -177,13 +207,16 @@ export default function Hsu() {
     [selectedDate]
   );
 
+  // Select a service and proceed to booking
   function chooseService(service) {
     setSelectedService(service);
     setSelectedTime("");
     setStep("booking");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Update student information
   function updateForm(event) {
     const { name, value } = event.target;
 
@@ -193,6 +226,7 @@ export default function Hsu() {
     }));
   }
 
+  // Validate appointment details and generate ticket
   function confirmAppointment(event) {
     event.preventDefault();
 
@@ -220,9 +254,11 @@ export default function Hsu() {
 
     setTicketNumber(`HSU-${randomNumber}`);
     setStep("ticket");
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Reset the form and return to service selection
   function startOver() {
     setStep("services");
     setSelectedService(null);
@@ -230,8 +266,8 @@ export default function Hsu() {
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    setSelectedDate(today);
 
+    setSelectedDate(today);
     setTicketNumber("");
 
     setForm({
@@ -256,7 +292,9 @@ export default function Hsu() {
         {step !== "ticket" && (
           <header className="hsu-page-heading">
             <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
+
             <h1>Health Services Unit (HSU)</h1>
+
             <p>
               Schedule your medical and dental appointments
               through the Health Services Unit.
@@ -275,6 +313,7 @@ export default function Hsu() {
               >
                 ‹
               </button>
+
               <h2>Select a service</h2>
             </div>
 
@@ -291,29 +330,26 @@ export default function Hsu() {
                   {services
                     .filter((service) => service.category === category)
                     .map((service) => (
-                      
-<button
-  type="button"
-  className="hsu-service-option"
-  key={service.id}
-  onClick={() => chooseService(service)}
->
-  <span className="hsu-service-icon" aria-hidden="true">
-    {service.id === "dental" ? (
-      <BadgeCheck size={20} strokeWidth={1.8} />
-    ) : (
-      <Stethoscope size={20} strokeWidth={1.8} />
-    )}
-  </span>
+                      <button
+                        type="button"
+                        className="hsu-service-option"
+                        key={service.id}
+                        onClick={() => chooseService(service)}
+                      >
+                        <span
+                          className="hsu-service-icon"
+                          aria-hidden="true"
+                        >
+                          {service.icon}
+                        </span>
 
-  <span className="hsu-service-copy">
-    <strong>{service.title}</strong>
-    <small>{service.description}</small>
-  </span>
+                        <span className="hsu-service-copy">
+                          <strong>{service.title}</strong>
+                          <small>{service.description}</small>
+                        </span>
 
-  <span className="hsu-service-arrow">›</span>
-</button>
-
+                        <span className="hsu-service-arrow">›</span>
+                      </button>
                     ))}
                 </div>
               ))}
@@ -321,7 +357,7 @@ export default function Hsu() {
           </>
         )}
 
-        {/* DETAILS AND SCHEDULING ON ONE PAGE */}
+        {/* APPOINTMENT BOOKING */}
         {step === "booking" && selectedService && (
           <>
             <div className="hsu-step-heading">
@@ -332,6 +368,7 @@ export default function Hsu() {
               >
                 ‹
               </button>
+
               <h2>Complete your appointment</h2>
             </div>
 
@@ -339,10 +376,11 @@ export default function Hsu() {
               className="hsu-booking-form"
               onSubmit={confirmAppointment}
             >
-              {/* YOUR DETAILS FIRST */}
+              {/* STUDENT DETAILS */}
               <section className="hsu-panel hsu-details-form">
                 <div className="hsu-panel-heading">
                   <h2>1 · Your details</h2>
+
                   <p>
                     Please provide your information before selecting
                     your appointment schedule.
@@ -352,6 +390,7 @@ export default function Hsu() {
                 <div className="hsu-form-grid">
                   <label className="hsu-form-field">
                     <span>Full Name *</span>
+
                     <input
                       name="fullName"
                       value={form.fullName}
@@ -363,8 +402,10 @@ export default function Hsu() {
 
                   <label className="hsu-form-field">
                     <span>Phone *</span>
+
                     <div className="hsu-phone-input">
                       <span>+63</span>
+
                       <input
                         name="phone"
                         value={form.phone}
@@ -378,6 +419,7 @@ export default function Hsu() {
 
                   <label className="hsu-form-field">
                     <span>Email *</span>
+
                     <input
                       name="email"
                       type="email"
@@ -390,6 +432,7 @@ export default function Hsu() {
 
                   <label className="hsu-form-field">
                     <span>Student Number *</span>
+
                     <input
                       name="studentNumber"
                       value={form.studentNumber}
@@ -401,6 +444,7 @@ export default function Hsu() {
 
                   <label className="hsu-form-field">
                     <span>Last Name *</span>
+
                     <input
                       name="lastName"
                       value={form.lastName}
@@ -412,6 +456,7 @@ export default function Hsu() {
 
                   <label className="hsu-form-field">
                     <span>First Name *</span>
+
                     <input
                       name="firstName"
                       value={form.firstName}
@@ -423,6 +468,7 @@ export default function Hsu() {
 
                   <label className="hsu-form-field">
                     <span>Course / Major *</span>
+
                     <input
                       name="course"
                       value={form.course}
@@ -434,6 +480,7 @@ export default function Hsu() {
 
                   <label className="hsu-form-field hsu-comments-field">
                     <span>Comments</span>
+
                     <textarea
                       name="comments"
                       value={form.comments}
@@ -446,6 +493,7 @@ export default function Hsu() {
 
                 <div className="hsu-policy-box">
                   <h3>Booking policy</h3>
+
                   <p>
                     Please avoid double booking. Submitting multiple
                     or repeated bookings may be considered a violation
@@ -453,12 +501,14 @@ export default function Hsu() {
                   </p>
 
                   <h3>Cancellation policy</h3>
+
                   <p>
                     You can cancel or reschedule your appointment
                     before the appointment time.
                   </p>
 
                   <h3>Additional information</h3>
+
                   <p>
                     When booking with the Health Services Unit,
                     you may receive appointment-specific
@@ -467,26 +517,30 @@ export default function Hsu() {
                 </div>
               </section>
 
-              {/* PICKUP / APPOINTMENT DATE AND TIME SECOND */}
+              {/* APPOINTMENT SCHEDULE */}
               <section className="hsu-panel hsu-schedule-panel">
                 <div className="hsu-panel-heading">
                   <h2>2 · Pick a date and time</h2>
+
                   <p>
                     {selectedService.title} · {selectedService.duration} mins · Free
                   </p>
-                  <p>Select an available appointment date and time.</p>
+
+                  <p>
+                    Select an available appointment date and time.
+                  </p>
                 </div>
 
                 <div className="hsu-schedule-content">
                   <div className="hsu-calendar-column">
-  <Calendar
-    selectedDate={selectedDate}
-    onSelectDate={(date) => {
-      setSelectedDate(date);
-      setSelectedTime("");
-    }}
-  />
-</div>
+                    <Calendar
+                      selectedDate={selectedDate}
+                      onSelectDate={(date) => {
+                        setSelectedDate(date);
+                        setSelectedTime("");
+                      }}
+                    />
+                  </div>
 
                   <div className="hsu-time-column">
                     <h3>{selectedDateLabel}</h3>
@@ -521,6 +575,7 @@ export default function Hsu() {
                 </div>
               </section>
 
+              {/* SUBMIT APPOINTMENT */}
               <div className="hsu-booking-submit">
                 <button type="submit" className="hsu-primary-button">
                   Generate Ticket
@@ -537,14 +592,21 @@ export default function Hsu() {
 
             <div className="hsu-ticket-card">
               <p className="hsu-ticket-label">Control number</p>
+
               <h2>{ticketNumber}</h2>
 
               <div className="hsu-ticket-details">
-                <p><strong>HEALTH SERVICES UNIT</strong></p>
+                <p>
+                  <strong>HEALTH SERVICES UNIT</strong>
+                </p>
+
                 <p>{selectedService.title}</p>
                 <p>{form.fullName}</p>
                 <p>{form.studentNumber}</p>
-                <p>{formatDate(selectedDate)} · {selectedTime}</p>
+
+                <p>
+                  {selectedDateLabel} · {selectedTime}
+                </p>
               </div>
 
               <div className="hsu-ticket-note">
