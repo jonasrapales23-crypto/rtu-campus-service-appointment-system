@@ -5,6 +5,7 @@ from typing import List, Optional
 
 import joblib
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware  # IMPORTED MIDDLEWARE CONSTRAINTS MATRIX
 from pydantic import BaseModel
 
 from email_check import check_email
@@ -15,33 +16,35 @@ app = FastAPI(title="RTU-CCSAS NLP Service")
 model = joblib.load("model.joblib")
 THRESHOLD = 0.4
 
+# INTEGRATED CORSMiddleware TO BYPASS BROWSER PREFLIGHT OPTIONS HANDSHAKE BLOCKS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Permits all local web browser port handles to link up cleanly
+    allow_credentials=True,
+    allow_methods=["*"],  # Explicitly permits critical OPTIONS, POST, and GET tracks
+    allow_headers=["*"],  # Permits Content-Type and custom validation payload parameters
+)
 
 class Query(BaseModel):
     text: str
-
 
 class EmailQuery(BaseModel):
     email: str
     first_name: Optional[str] = None
     last_name: Optional[str] = None
 
-
 class Point(BaseModel):
     date: dt.date
     count: int
-
 
 class ForecastQuery(BaseModel):
     history: List[Point]
     days_ahead: int = 7
     capacity: Optional[int] = None
 
-
 @app.get("/")
 def home():
     return {"status": "ok"}
-
-
 @app.post("/search")
 def search(q: Query):
     text = q.text.lower().strip()
@@ -85,7 +88,6 @@ def verify_document(
     names: str = Form(...),
     file: UploadFile = File(...),
 ):
-
     if expected not in ("valid_id", "authorization letter"):
         raise HTTPException(status_code=400, detail="expected must be valid_id or authorization letter")
     data = file.file.read(MAX_BYTES + 1)

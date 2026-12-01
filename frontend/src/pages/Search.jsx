@@ -107,7 +107,7 @@ export default function Search() {
                 {item.name}
                 {index === 0 && isConfident && (
                   <span className="appt-badge ok search-best" style={{ background: "#10b981", color: "#fff", marginLeft: "10px" }}>
-                    🤖 AI Best Match
+                    AI Best Match
                   </span>
                 )}
                 {item.aiConfidence !== undefined && (
