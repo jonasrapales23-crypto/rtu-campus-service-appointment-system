@@ -301,6 +301,13 @@ app.post("/api/appointments", async (req, res) => {
     else if ([4, 5, 6, 15].includes(resolvedServiceId)) cleanOffice = "SRAU";
     else if ([10, 11, 12, 13, 14].includes(resolvedServiceId)) cleanOffice = "BAU";
 
+    const [officeCheck] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [cleanOffice]);
+    if (officeCheck && officeCheck.length > 0 && officeCheck[0].is_open === 0) {
+      await db.query("ROLLBACK");
+      return res.status(400).json({ error: `Halt: The ${cleanOffice} office is currently closed for administrative operations.` });
+    }
+
+
     const [queueCheck] = await db.query(
       "SELECT COUNT(*) as count FROM appointments WHERE service_id = ? AND appointment_date = ?",
       [resolvedServiceId, cleanDate]
@@ -559,5 +566,52 @@ app.put("/api/superadmin/services/batch", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+app.put("/api/superadmin/offices/:code/toggle", async (req, res) => {
+  const { code } = req.params;
+  try {
+    await db.query("START TRANSACTION");
 
+    // 1. Fetch current office state
+    const [rows] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [code]);
+    if (!rows || rows.length === 0) {
+      await db.query("ROLLBACK");
+      return res.status(404).json({ error: "Target office code mapping cell not found." });
+    }
+
+    const nextState = rows[0].is_open === 1 ? 0 : 1;
+    const nextStateLabel = nextState === 1 ? "Open" : "Closed";
+
+    // 2. Commit the new toggle status directly to the core row cell
+    await db.query("UPDATE offices SET is_open = ? WHERE office_code = ?", [nextState, code]);
+
+    // 3. Log the operation in your audit trail sheet
+    await db.query(
+      'INSERT INTO audit_logs (action, details, ip_address) VALUES ("OFFICE_TOGGLE", ?, ?)',
+      [`SuperAdmin toggled office status for ${code} to: ${nextStateLabel}`, req.ip]
+    );
+
+    await db.query("COMMIT");
+    res.json({ success: true, status: nextStateLabel });
+  } catch (err) {
+    await db.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
+  }
+});
+app.get("/api/superadmin/offices/:code/status", async (req, res) => {
+  const { code } = req.params;
+  try {
+    const [rows] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [code]);
+    
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: "Office code not found." });
+    }
+
+    // Convert the database tinyint (1 or 0) into your frontend status string labels
+    const statusLabel = rows[0].is_open === 1 ? "Open" : "Closed";
+    res.json({ status: statusLabel });
+  } catch (err) {
+    console.error("Fetch Office Status Error Exception:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
 app.listen(PORT, () => console.log(`Backend Server running on port ${PORT}`));

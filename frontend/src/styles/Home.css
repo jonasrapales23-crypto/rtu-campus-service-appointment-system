@@ -269,3 +269,29 @@
   object-fit: contain;
   flex-shrink: 0;
 }
+/* =================================================================
+   SUPERADMIN OFFICE TOGGLE LOCKOUT STATES
+   ================================================================= */
+
+/* Disabled Grayscale Container for Closed Offices */
+.office-card.office-card-disabled {
+  opacity: 0.55 !important;
+  background-color: #f3f4f6 !important;
+  border: 1px solid #d1d5db !important;
+  cursor: not-allowed !important;
+  filter: grayscale(100%);
+  pointer-events: none; /* Blocks all hovering outlines and click reactions */
+}
+
+/* Forces Status Badge color to Alert Red when Unavailable */
+.office-card.office-card-disabled .status-badge {
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+  text-transform: uppercase;
+}
+
+/* Suppresses hover effects for closed cards */
+.office-card.office-card-disabled:hover {
+  border-color: #d1d5db !important;
+  box-shadow: none !important;
+}

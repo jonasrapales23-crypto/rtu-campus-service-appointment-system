@@ -32,19 +32,25 @@ export default function SuperAdmin() {
   async function loadLiveOfficeMetrics() {
     try {
       const officeNames = ["HSU", "SRAU", "MISU", "BAU"];
+      const statusPromises = officeNames.map(code => 
+        fetch(`http://localhost:5000/api/superadmin/offices/${code}/status`).then(res => res.json())
+      );
+      const statuses = await Promise.all(statusPromises);
+
       const metricPromises = officeNames.map(code => fetchAdminAppointments(code));
       const results = await Promise.all(metricPromises);
 
       setOffices((prevOffices) =>
         prevOffices.map((office, idx) => {
           const officeRows = results[idx] || [];
+          const currentStatus = statuses[idx]?.status || office.status;
           const doneCount = officeRows.filter(r => ["Claimed", "Served", "Done"].includes(r.status)).length;
           const noShowCount = officeRows.filter(r => r.status === "No-show").length;
-          return { ...office, booked: officeRows.length, done: doneCount, noShow: noShowCount };
+          return { ...office, booked: officeRows.length, done: doneCount, noShow: noShowCount, status: currentStatus };
         })
       );
     } catch (err) {
-      console.error("SuperAdmin metrics load failure:", err);
+      console.error(err);
     }
   }
 
@@ -60,7 +66,7 @@ export default function SuperAdmin() {
       );
       setServices(mapped);
     } catch (err) {
-      console.error("Master services configuration loading failure:", err);
+      console.error(err);
     }
   }
 
@@ -75,36 +81,24 @@ export default function SuperAdmin() {
     const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     setAudit(prev => [{ time, user, action }, ...prev]);
   }
-  function go(item) { setSection(item); setNotice(""); }
-  
-  function toggleOffice(name) {
-    setOffices(prev => prev.map(o => o.name === name ? { ...o, status: o.status === "Open" ? "Closed" : "Open" } : o));
-    const next = offices.find(o => o.name === name)?.status === "Open" ? "Closed" : "Open";
-    logAction(`${name} office status changed to ${next}`);
-    setNotice(`${name} status updated locally to ${next.toLowerCase()}.`);
-  }
 
-  async function saveMasterServiceSettings() {
+  async function toggleOffice(name) {
     try {
-      setNotice("Connecting to database layers...");
-      // Sends updates to your backend server endpoint
-      const response = await fetch("http://localhost:5000/api/superadmin/services/batch", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ services: services })
+      setNotice(`Updating office status for ${name}...`);
+      const response = await fetch(`http://localhost:5000/api/superadmin/offices/${name}/toggle`, {
+        method: "PUT"
       });
-      
       const result = await response.json();
       if (response.ok) {
-        logAction("Updated services, fees, or processing details");
-        setNotice("Service settings successfully committed to the database.");
-      } else {
-        setNotice("Failed to save: " + result.error);
+        setOffices(prev => prev.map(o => o.name === name ? { ...o, status: result.status } : o));
+        logAction(`${name} office status changed to ${result.status}`);
+        setNotice(`${name} status successfully updated to ${result.status.toLowerCase()}.`);
       }
     } catch (err) {
-      setNotice("Database connection error: " + err.message);
+      setNotice("Database transaction failure: " + err.message);
     }
   }
+  function go(item) { setSection(item); setNotice(""); }
 
   function saveAccount(event) {
     event.preventDefault();
@@ -122,10 +116,6 @@ export default function SuperAdmin() {
     setAccounts(prev => prev.map(a => a.id === account.id ? { ...a, active } : a));
     logAction(`${active ? "Activated" : "Deactivated"} staff account: ${account.name}`);
     setNotice(`${account.name}'s account is now ${active ? "active" : "inactive"}.`);
-  }
-
-  function updateService(index, key, value) {
-    setServices(prev => prev.map((s, i) => i === index ? { ...s, [key]: value } : s));
   }
 
   const filteredAccounts = useMemo(() => accounts.filter(a => `${a.name} ${a.email} ${a.role} ${a.office}`.toLowerCase().includes(accountSearch.toLowerCase())), [accounts, accountSearch]);
@@ -194,25 +184,23 @@ export default function SuperAdmin() {
         </section>
 
         <section className="sa-panel">
-          <div className="sa-panel-heading"><div><h2>Services, fees, and processing</h2><p>Amounts map straight back to live system database tables.</p></div></div>
+          <div className="sa-panel-heading"><div><h2>Services, fees, and processing</h2><p>Live service parameters tracking directly from database tables.</p></div></div>
           <div className="sa-table-wrap">
             <table>
-              <thead><tr><th>Office</th><th>Service</th><th>Fee</th><th>Processing</th><th>Pickup</th></tr></thead>
+              <thead><tr><th>Office</th><th>Service</th><th>Dynamic Fee Reference</th><th>Processing</th><th>Pickup</th></tr></thead>
               <tbody>
-                {services.map((s, i) => (
+                {services.map((s) => (
                   <tr key={`${s.office}-${s.id}`}>
                     <td>{s.office}</td>
-                    <td><input className="sa-inline-input" value={s.service} onChange={e => updateService(i, "service", e.target.value)} /></td>
-                    <td><input className="sa-inline-input sa-fee-input" value={s.fee} onChange={e => updateService(i, "fee", e.target.value)} /></td>
-                    <td><input className="sa-inline-input" value={s.processing} onChange={e => updateService(i, "processing", e.target.value)} /></td>
+                    <td>{s.service}</td>
+                    <td><strong>₱{s.fee}</strong></td>
+                    <td>{s.processing}</td>
                     <td>{s.pickup}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="sa-callout">Fees edited here reflect in real time for students during enrollment and print directly on generated tickets.</p>
-          <div className="sa-panel-footer"><button className="sa-button" onClick={saveMasterServiceSettings}>Save service settings</button></div>
         </section>
       </>}
       {section === "Accounts" && (
