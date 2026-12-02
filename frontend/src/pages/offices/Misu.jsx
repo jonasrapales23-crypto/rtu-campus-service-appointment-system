@@ -6,6 +6,10 @@ import "../../styles/hsu.css";
 import "../../styles/misu.css";
 import { Receipt, FileText, ClipboardList, IdCard } from "lucide-react";
 
+/* =================================
+   AVAILABLE SERVICES
+================================= */
+
 const services = [
   {
     id: "receipt",
@@ -33,6 +37,13 @@ const services = [
   },
 ];
 
+<<<<<<< HEAD
+=======
+/* =================================
+   APPOINTMENT TIME SLOTS
+================================= */
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
 const timeSlots = [];
 for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
   const hour = Math.floor(minutes / 60);
@@ -41,6 +52,10 @@ for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
   const displayHour = hour % 12 || 12;
   timeSlots.push(`${displayHour}:${String(minute).padStart(2, "0")} ${period}`);
 }
+
+/* =================================
+   DATE HELPERS
+================================= */
 
 function formatDate(date) {
   return date.toLocaleDateString("en-US", {
@@ -58,6 +73,13 @@ function getDateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
+<<<<<<< HEAD
+=======
+/* =================================
+   CALENDAR COMPONENT
+================================= */
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
 function Calendar({ selectedDate, onSelectDate }) {
   const [visibleMonth, setVisibleMonth] = useState(
     new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
@@ -106,7 +128,19 @@ function Calendar({ selectedDate, onSelectDate }) {
     </div>
   );
 }
+<<<<<<< HEAD
+=======
+
+/* =================================
+   MISU PAGE
+================================= */
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
 export default function Misu() {
+  /* ---------------------------------
+     STATE
+  --------------------------------- */
+
   const [step, setStep] = useState("services");
   const [selectedService, setSelectedService] = useState(null);
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -121,7 +155,20 @@ export default function Misu() {
     requestType: "first-time",
   });
   const [uploadedFile, setUploadedFile] = useState(null);
+<<<<<<< HEAD
   const selectedDateLabel = useMemo(() => formatDate(selectedDate), [selectedDate]);
+=======
+  const [ticketNumber, setTicketNumber] = useState("");
+
+  /* ---------------------------------
+     DERIVED VALUES
+  --------------------------------- */
+
+  const selectedDateLabel = useMemo(
+    () => formatDate(selectedDate),
+    [selectedDate]
+  );
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
 
   const needsUpload =
     (selectedService?.id === "receipt" && form.requestType === "reprint") ||
@@ -131,6 +178,21 @@ export default function Misu() {
     selectedService?.id === "receipt"
       ? "Upload a copy/photo of your old receipt"
       : "Upload your Affidavit of Loss";
+
+  const requestTypeLabel =
+    selectedService?.id === "receipt"
+      ? form.requestType === "reprint"
+        ? "Receipt Reprint"
+        : "First-time Receipt"
+      : selectedService?.id === "id"
+      ? form.requestType === "replacement"
+        ? "Replacement ID"
+        : "First-time ID"
+      : "";
+
+  /* ---------------------------------
+     EVENT HANDLERS
+  --------------------------------- */
 
   function chooseService(service) {
     setSelectedService(service);
@@ -143,11 +205,35 @@ export default function Misu() {
 
   function updateForm(event) {
     const { name, value } = event.target;
+<<<<<<< HEAD
     setForm((previous) => ({ ...previous, [name]: value }));
     if (name === "requestType") setUploadedFile(null);
   }
 
   async function confirmAppointment(event) {
+=======
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    if (name === "requestType") {
+      setUploadedFile(null);
+    }
+  }
+
+  function handleFileChange(event) {
+    setUploadedFile(event.target.files?.[0] || null);
+  }
+
+  function handleDateSelect(date) {
+    setSelectedDate(date);
+    setSelectedTime("");
+  }
+
+  function confirmAppointment(event) {
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
     event.preventDefault();
 
     if (!form.fullName.trim() || !form.studentNumber.trim()) {
@@ -188,11 +274,16 @@ export default function Misu() {
     }
   }
 
+  /* ---------------------------------
+     PAGE CONTENT
+  --------------------------------- */
+
   return (
     <div className="site-shell">
       <Navbar />
 
       <main className="hsu-main misu-main">
+<<<<<<< HEAD
         <header className="hsu-page-heading">
           <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
           <h1>Management Information Systems Unit (MISU)</h1>
@@ -200,6 +291,25 @@ export default function Misu() {
         </header>
 
         {/* STEP 1: SERVICE SELECTION GRID LAYOUT */}
+=======
+        {/* PAGE HEADING */}
+
+        {step !== "ticket" && (
+          <header className="hsu-page-heading">
+            <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
+            <h1>
+              Management Information Systems Unit (MISU)
+            </h1>
+            <p>
+              Request your receipts, grade slips, registration
+              forms, and student ID services.
+            </p>
+          </header>
+        )}
+
+        {/* SERVICE SELECTION */}
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
         {step === "services" && (
           <>
             <div className="hsu-step-heading">
@@ -228,15 +338,31 @@ export default function Misu() {
             </section>
           </>
         )}
+<<<<<<< HEAD
           {step === "booking" && selectedService && (
+=======
+
+        {/* BOOKING DETAILS AND SCHEDULE */}
+
+        {step === "booking" && selectedService && (
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
           <>
             <div className="hsu-step-heading">
               <button type="button" className="hsu-back-button" onClick={() => setStep("services")} aria-label="Back to services">‹</button>
               <h2>Complete your request</h2>
             </div>
 
+<<<<<<< HEAD
             <form className="hsu-booking-form" onSubmit={confirmAppointment}>
               {/* STUDENT RECORD DETAILS GROUP */}
+=======
+            <form
+              className="hsu-booking-form"
+              onSubmit={confirmAppointment}
+            >
+              {/* STUDENT DETAILS */}
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
               <section className="hsu-panel hsu-details-form">
                 <div className="hsu-panel-heading">
                   <h2>1 · Your details</h2>
@@ -254,7 +380,12 @@ export default function Misu() {
                   </label>
                 </div>
 
+<<<<<<< HEAD
                 {/* DYNAMIC RECEIPT REQUEST TOGGLES */}
+=======
+                {/* RECEIPT REQUEST TYPE */}
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                 {selectedService.id === "receipt" && (
                   <div className="misu-extra-field">
                     <label htmlFor="receiptType">Receipt Request Type *</label>
@@ -268,7 +399,12 @@ export default function Misu() {
                   </div>
                 )}
 
+<<<<<<< HEAD
                 {/* DYNAMIC ID REQUEST TOGGLES */}
+=======
+                {/* ID REQUEST TYPE */}
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                 {selectedService.id === "id" && (
                   <div className="misu-extra-field">
                     <label htmlFor="idType">ID Request Type *</label>
@@ -282,6 +418,7 @@ export default function Misu() {
                   </div>
                 )}
 
+<<<<<<< HEAD
                 {/* CONDITIONAL SPECIFIC UPLOAD BLOCKS */}
                 {needsUpload && (
                   <div className="misu-upload-field">
@@ -289,11 +426,43 @@ export default function Misu() {
                     <input id="misuDocument" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(event) => setUploadedFile(event.target.files?.[0] || null)} required />
                     <small>Accepted formats: PDF, JPG, JPEG, and PNG.</small>
                     {uploadedFile && <p className="misu-file-name">Selected file: {uploadedFile.name}</p>}
+=======
+                {/* CONDITIONAL FILE UPLOAD */}
+
+                {needsUpload && (
+                  <div className="misu-upload-field">
+                    <label htmlFor="misuDocument">
+                      {uploadTitle} *
+                    </label>
+
+                    <input
+                      id="misuDocument"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={handleFileChange}
+                      required
+                    />
+
+                    <small>
+                      Accepted formats: PDF, JPG, JPEG, and PNG.
+                    </small>
+
+                    {uploadedFile && (
+                      <p className="misu-file-name">
+                        Selected file: {uploadedFile.name}
+                      </p>
+                    )}
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                   </div>
                 )}
               </section>
 
+<<<<<<< HEAD
               {/* DATE AND TIME SLOTS GRIDS */}
+=======
+              {/* DATE AND TIME */}
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
               <section className="hsu-panel hsu-schedule-panel">
                 <div className="hsu-panel-heading">
                   <h2>2 · Pick a date and time</h2>
@@ -303,8 +472,17 @@ export default function Misu() {
 
                 <div className="hsu-schedule-content">
                   <div className="hsu-calendar-column">
+<<<<<<< HEAD
                     <Calendar selectedDate={selectedDate} onSelectDate={(date) => { setSelectedDate(date); setSelectedTime(""); }} />
                   </div>
+=======
+                    <Calendar
+                      selectedDate={selectedDate}
+                      onSelectDate={handleDateSelect}
+                    />
+                  </div>
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                   <div className="hsu-time-column">
                     <h3>{selectedDateLabel}</h3>
                     <div className="hsu-time-grid">
@@ -325,6 +503,72 @@ export default function Misu() {
             </form>
           </>
         )}
+<<<<<<< HEAD
+=======
+
+        {/* GENERATED TICKET */}
+
+        {step === "ticket" && selectedService && (
+          <section className="hsu-ticket-page">
+            <h1>Your ticket</h1>
+
+            <div className="hsu-ticket-card">
+              <p className="hsu-ticket-label">Control number</p>
+              <h2>{ticketNumber}</h2>
+
+              <div className="hsu-ticket-details">
+                <p>
+                  <strong>
+                    MANAGEMENT INFORMATION SYSTEMS UNIT
+                  </strong>
+                </p>
+                <p>{selectedService.title}</p>
+
+                {requestTypeLabel && (
+                  <p>Request type: {requestTypeLabel}</p>
+                )}
+
+                <p>{form.fullName}</p>
+                <p>{form.studentNumber}</p>
+                <p>
+                  {formatDate(selectedDate)} · {selectedTime}
+                </p>
+
+                {uploadedFile && (
+                  <p>Uploaded document: {uploadedFile.name}</p>
+                )}
+              </div>
+
+              <div className="hsu-ticket-note">
+                Please bring the necessary supporting documents
+                when claiming your request.
+              </div>
+
+              <p className="hsu-ticket-format">
+                Please keep a copy of your appointment ticket.
+              </p>
+
+              <div className="hsu-ticket-actions">
+                <button
+                  type="button"
+                  className="hsu-primary-button"
+                  onClick={() => window.print()}
+                >
+                  Save / Print Ticket
+                </button>
+
+                <button
+                  type="button"
+                  className="hsu-secondary-button"
+                  onClick={startOver}
+                >
+                  Back to MISU
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
       </main>
     </div>
   );

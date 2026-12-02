@@ -2,11 +2,89 @@ import { useState, useEffect, useMemo } from "react";
 import Navbar from "../../navbar/Navbar.jsx";
 import "../../styles/Login.css";
 import "../../styles/bau.css";
+<<<<<<< HEAD
 import { createAppointment } from "../../services/appointments.js";
 import { BookOpen, Shirt, Camera, GraduationCap, Store } from "lucide-react";
+=======
+import {
+  BookOpen,
+  Shirt,
+  Camera,
+  GraduationCap,
+  Store,
+} from "lucide-react";
+
+/* =================================
+   AVAILABLE BOOKS
+================================= */
+
+const books = [
+  { code: "6617", title: "Treasury Management", price: 325 },
+  {
+    code: "6647",
+    title: "The Steno Code: Unleashing the Potential of Machine Shorthand",
+    price: 400,
+  },
+  { code: "6523", title: "Understanding the Self", price: 420 },
+  { code: "6524", title: "Readings in Philippine History", price: 325 },
+  {
+    code: "6525",
+    title: "The Contemporary World: A Social Science Perspective",
+    price: 390,
+  },
+  {
+    code: "6527",
+    title: "Communicate and Connect: Purposive Communication",
+    price: 550,
+  },
+  {
+    code: "6528",
+    title: "An Eye for Art Appreciation: Perception and Expression, 2nd Edition",
+    price: 475,
+  },
+  { code: "6530", title: "Ethics for the Modern Student", price: 425 },
+  { code: "6531", title: "The Life and Works of Jose Rizal", price: 400 },
+  {
+    code: "6557",
+    title: "National Service Training Program I, 2023 Edition",
+    price: 450,
+  },
+  {
+    code: "6616",
+    title: "Productivity and Quality Tools for Enhanced Performance",
+    price: 425,
+  },
+  {
+    code: "6608",
+    title: "Facilities and Management, Second Edition",
+    price: 500,
+  },
+  { code: "6613", title: "Management Information System", price: 350 },
+  {
+    code: "6651",
+    title: "Obligations and Contracts, Second Edition",
+    price: 425,
+  },
+  {
+    code: "6612",
+    title: "Introduction to Human Resource Management",
+    price: 395,
+  },
+  {
+    code: "6537",
+    title: "Labor Law and Legislation, Second Edition",
+    price: 525,
+  },
+];
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
+
+/* =================================
+   UNIFORM SIZES AND MEASUREMENTS
+================================= */
 
 const sizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
 
+<<<<<<< HEAD
 // Global state bridge array to let our top-level objects fetch pricing dynamically
 let globalUniformPrices = [];
 const getLivePriceFor = (dbNameKey, staticFallback) => {
@@ -21,6 +99,19 @@ const shirtChart = {
   measurements: {
     "S": ["16", "19", "26.5"], "M": ["17", "20", "27.5"], "L": ["18", "21", "28.5"], "XL": ["19", "22", "29.5"],
     "2XL": ["20", "23", "30.5"], "3XL": ["21", "24", "31.5"], "4XL": ["22", "25", "32.5"], "5XL": ["23", "26", "33.5"],
+=======
+const shirtChart = {
+  columns: ["Shoulder", "Chest", "Length"],
+  measurements: {
+    S: ["16", "19", "26.5"],
+    M: ["17", "20", "27.5"],
+    L: ["18", "21", "28.5"],
+    XL: ["19", "22", "29.5"],
+    "2XL": ["20", "23", "30.5"],
+    "3XL": ["21", "24", "31.5"],
+    "4XL": ["22", "25", "32.5"],
+    "5XL": ["23", "26", "33.5"],
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   },
 };
 
@@ -29,8 +120,19 @@ const menPolo = {
   image: "polo_men.png",
   columns: ["Shoulder", "Chest", "Length"],
   measurements: {
+<<<<<<< HEAD
     "S": ["16", "38", "27"], "M": ["17", "40", "28"], "L": ["18", "42", "29"], "XL": ["19", "44", "30"],
     "2XL": ["20", "46", "31"], "3XL": ["21", "48", "32"], "4XL": ["22", "50", "33"], "5XL": ["23", "52", "34"],
+=======
+    S: ["16", "38", "27"],
+    M: ["17", "40", "28"],
+    L: ["18", "42", "29"],
+    XL: ["19", "44", "30"],
+    "2XL": ["20", "46", "31"],
+    "3XL": ["21", "48", "32"],
+    "4XL": ["22", "50", "33"],
+    "5XL": ["23", "52", "34"],
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   },
 };
 const menPants = {
@@ -38,8 +140,19 @@ const menPants = {
   image: "pants_men.png",
   columns: ["Waist", "Hips", "Length"],
   measurements: {
+<<<<<<< HEAD
     "S": ["28", "32", "38"], "M": ["30", "34", "39"], "L": ["32", "36", "40"], "XL": ["34", "38", "41"],
     "2XL": ["36", "40", "42"], "3XL": ["38", "42", "43"], "4XL": ["40", "44", "44"], "5XL": ["42", "46", "45"],
+=======
+    S: ["28", "32", "38"],
+    M: ["30", "34", "39"],
+    L: ["32", "36", "40"],
+    XL: ["34", "38", "41"],
+    "2XL": ["36", "40", "42"],
+    "3XL": ["38", "42", "43"],
+    "4XL": ["40", "44", "44"],
+    "5XL": ["42", "46", "45"],
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   },
 };
 
@@ -48,8 +161,19 @@ const womenBlouse = {
   image: "blouse_women.png",
   columns: ["Shoulder", "Breast", "Hips", "Length"],
   measurements: {
+<<<<<<< HEAD
     "S": ["14", "34", "34", "23"], "M": ["15", "36", "36", "24"], "L": ["16", "38", "38", "25"], "XL": ["17", "40", "40", "26"],
     "2XL": ["18", "42", "42", "27"], "3XL": ["19", "44", "44", "28"], "4XL": ["20", "46", "46", "29"], "5XL": ["21", "48", "48", "30"],
+=======
+    S: ["14", "34", "34", "23"],
+    M: ["15", "36", "36", "24"],
+    L: ["16", "38", "38", "25"],
+    XL: ["17", "40", "40", "26"],
+    "2XL": ["18", "42", "42", "27"],
+    "3XL": ["19", "44", "44", "28"],
+    "4XL": ["20", "46", "46", "29"],
+    "5XL": ["21", "48", "48", "30"],
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   },
 };
 
@@ -58,8 +182,19 @@ const womenPants = {
   image: "pants_women.png",
   columns: ["Waist", "Hips", "Length"],
   measurements: {
+<<<<<<< HEAD
     "S": ["28", "32", "38"], "M": ["30", "34", "39"], "L": ["32", "36", "40"], "XL": ["34", "38", "41"],
     "2XL": ["36", "40", "42"], "3XL": ["38", "42", "43"], "4XL": ["40", "44", "44"], "5XL": ["42", "46", "45"],
+=======
+    S: ["28", "32", "38"],
+    M: ["30", "34", "39"],
+    L: ["32", "36", "40"],
+    XL: ["34", "38", "41"],
+    "2XL": ["36", "40", "42"],
+    "3XL": ["38", "42", "43"],
+    "4XL": ["40", "44", "44"],
+    "5XL": ["42", "46", "45"],
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   },
 };
 
@@ -68,8 +203,19 @@ const womenSkirt = {
   image: "skirt_women.png",
   columns: ["Waist", "Length"],
   measurements: {
+<<<<<<< HEAD
     "S": ["28", "24"], "M": ["30", "25"], "L": ["32", "26"], "XL": ["34", "27"],
     "2XL": ["36", "28"], "3XL": ["38", "28"], "4XL": ["40", "28"], "5XL": ["42", "28"],
+=======
+    S: ["28", "24"],
+    M: ["30", "25"],
+    L: ["32", "26"],
+    XL: ["34", "27"],
+    "2XL": ["36", "28"],
+    "3XL": ["38", "28"],
+    "4XL": ["40", "28"],
+    "5XL": ["42", "28"],
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   },
 };
 const peShirt = {
@@ -83,8 +229,19 @@ const pePants = {
   image: "pe_pants.png",
   columns: ["Waist", "Length"],
   measurements: {
+<<<<<<< HEAD
     "S": ["27-28", "38"], "M": ["29-30", "39"], "L": ["31-32", "40"], "XL": ["33-34", "41"],
     "2XL": ["35-36", "42"], "3XL": ["37-38", "43"], "4XL": ["39-40", "44"], "5XL": ["41-42", "45"],
+=======
+    S: ["27-28", "38"],
+    M: ["29-30", "39"],
+    L: ["31-32", "40"],
+    XL: ["33-34", "41"],
+    "2XL": ["35-36", "42"],
+    "3XL": ["37-38", "43"],
+    "4XL": ["39-40", "44"],
+    "5XL": ["41-42", "45"],
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   },
 };
 
@@ -95,11 +252,25 @@ const nstpShirt = {
 };
 
 const schoolUniformItems = {
-  Male: { Polo: menPolo, Pants: menPants },
-  Female: { Blouse: womenBlouse, Pants: womenPants, Skirt: womenSkirt },
+  Male: {
+    Polo: menPolo,
+    Pants: menPants,
+  },
+  Female: {
+    Blouse: womenBlouse,
+    Pants: womenPants,
+    Skirt: womenSkirt,
+  },
 };
 
-const peUniformItems = { "T-Shirt": peShirt, Pants: pePants };
+const peUniformItems = {
+  "T-Shirt": peShirt,
+  Pants: pePants,
+};
+
+/* =================================
+   APPOINTMENT TIME SLOTS
+================================= */
 
 const timeSlots = [];
 for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
@@ -110,10 +281,29 @@ for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
   timeSlots.push(`${displayHour}:${String(minute).padStart(2, "0")} ${period}`);
 }
 
+/* =================================
+   DATE HELPERS
+================================= */
+
 function formatDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+<<<<<<< HEAD
 function ClothingCard({ title, product, selectedSize, onSelectSize, optional }) {
+=======
+
+/* =================================
+   CLOTHING CARD COMPONENT
+================================= */
+
+function ClothingCard({
+  title,
+  product,
+  selectedSize,
+  onSelectSize,
+  optional = false,
+}) {
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   return (
     <div className={`bau-clothing-card ${selectedSize ? "bau-clothing-card-selected" : ""}`}>
       <div className="bau-clothing-image">
@@ -125,24 +315,62 @@ function ClothingCard({ title, product, selectedSize, onSelectSize, optional }) 
       </div>
       <label className="bau-size-field">
         <span>{optional ? "Size (optional)" : "Size *"}</span>
+<<<<<<< HEAD
         <select value={selectedSize} onChange={(event) => onSelectSize(event.target.value)}>
           <option value="">{optional ? "None / select a size" : "Select a size"}</option>
           {sizes.map((size) => <option key={size} value={size}>{size}</option>)}
+=======
+
+        <select
+          value={selectedSize}
+          onChange={(event) => onSelectSize(event.target.value)}
+        >
+          <option value="">
+            {optional ? "None / select a size" : "Select a size"}
+          </option>
+
+          {sizes.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
         </select>
       </label>
       <table className="bau-size-table">
         <caption>Size measurements</caption>
+
         <thead>
           <tr>
             <th scope="col">Size</th>
+<<<<<<< HEAD
             {product.columns.map((column) => <th scope="col" key={column}>{column}</th>)}
+=======
+
+            {product.columns.map((column) => (
+              <th scope="col" key={column}>
+                {column}
+              </th>
+            ))}
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
           </tr>
         </thead>
+
         <tbody>
           {sizes.map((size) => (
-            <tr key={size} className={selectedSize === size ? "selected" : ""}>
+            <tr
+              key={size}
+              className={selectedSize === size ? "selected" : ""}
+            >
               <th scope="row">{size}</th>
+<<<<<<< HEAD
               {product.measurements[size].map((value, index) => <td key={product.columns[index]}>{value}</td>)}
+=======
+
+              {product.measurements[size].map((value, index) => (
+                <td key={product.columns[index]}>{value}</td>
+              ))}
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
             </tr>
           ))}
         </tbody>
@@ -151,7 +379,20 @@ function ClothingCard({ title, product, selectedSize, onSelectSize, optional }) 
   );
 }
 
+<<<<<<< HEAD
 function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime }) {
+=======
+/* =================================
+   PICKUP CALENDAR COMPONENT
+================================= */
+
+function PickupCalendar({
+  selectedDate,
+  selectedTime,
+  onSelectDate,
+  onSelectTime,
+}) {
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const [visibleMonth, setVisibleMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -163,14 +404,31 @@ function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime
     ...Array(firstDay).fill(null),
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ];
+<<<<<<< HEAD
   function changeMonth(amount) {
     setVisibleMonth(new Date(year, month + amount, 1));
   }
+=======
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   const selectedDateLabel = selectedDate
     ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-US", {
         weekday: "long", month: "long", day: "numeric", year: "numeric",
       })
     : "Select a date";
+<<<<<<< HEAD
+=======
+
+  function changeMonth(amount) {
+    setVisibleMonth(new Date(year, month + amount, 1));
+  }
+
+  function handleDateSelect(date) {
+    onSelectDate(formatDate(date));
+    onSelectTime("");
+  }
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
   return (
     <section className="hsu-panel hsu-schedule-panel bau-pickup-section">
       <div className="hsu-panel-heading">
@@ -196,7 +454,19 @@ function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime
                 const dateKey = formatDate(date);
                 const disabled = date < today;
                 return (
+<<<<<<< HEAD
                   <button key={day} type="button" disabled={disabled} className={selectedDate === dateKey ? "selected" : ""} onClick={() => { onSelectDate(dateKey); onSelectTime(""); }}>
+=======
+                  <button
+                    key={day}
+                    type="button"
+                    disabled={disabled}
+                    className={
+                      selectedDate === dateKey ? "selected" : ""
+                    }
+                    onClick={() => handleDateSelect(date)}
+                  >
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                     {day}
                   </button>
                 );
@@ -219,19 +489,35 @@ function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime
     </section>
   );
 }
+<<<<<<< HEAD
+=======
+
+/* =================================
+   BAU PAGE
+================================= */
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
 export default function Bau() {
+  /* ---------------------------------
+     STATE
+  --------------------------------- */
+
   const [category, setCategory] = useState("");
   const [selectedBook, setSelectedBook] = useState("");
   const [gender, setGender] = useState("");
+
   const [schoolSelections, setSchoolSelections] = useState({});
   const [peSelections, setPeSelections] = useState({});
   const [nstpSize, setNstpSize] = useState("");
+
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
+
   const [message, setMessage] = useState("");
   const [liveBooks, setLiveBooks] = useState([]);
   const [liveUniformPrices, setLiveUniformPrices] = useState([]);
 
+<<<<<<< HEAD
   useEffect(() => {
     fetch("http://localhost:5000/api/admin/services/10/sub-services")
       .then((res) => res.json())
@@ -309,6 +595,19 @@ export default function Bau() {
 
     return 0.00;
   }, [category, selectedBook, liveBooks, schoolSelections, peSelections, nstpSize, gender, liveUniformPrices]);
+=======
+  /* ---------------------------------
+     DERIVED VALUES
+  --------------------------------- */
+
+  const selectedBookDetails = books.find(
+    (book) => book.code === selectedBook
+  );
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
+
+  /* ---------------------------------
+     EVENT HANDLERS
+  --------------------------------- */
 
   function resetSchedule() {
     setSelectedDate("");
@@ -355,7 +654,27 @@ export default function Bau() {
     setMessage("");
   }
 
+<<<<<<< HEAD
   async function handleGenerateTicket() {
+=======
+  function handleBookChange(event) {
+    setSelectedBook(event.target.value);
+    setMessage("");
+  }
+
+  function handleScheduleDate(date) {
+    setSelectedDate(date);
+    setSelectedTime("");
+    setMessage("");
+  }
+
+  function handleScheduleTime(time) {
+    setSelectedTime(time);
+    setMessage("");
+  }
+
+  function handleGenerateTicket() {
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
     if (category === "Books" && !selectedBookDetails) {
       setMessage("Please select a book first.");
       return;
@@ -366,8 +685,20 @@ export default function Bau() {
         setMessage("Please select Male or Female first.");
         return;
       }
+<<<<<<< HEAD
       const missingSchoolItems = Object.keys(schoolUniformItems[gender]).filter((item) => !schoolSelections[item]);
       const missingPeItems = Object.keys(peUniformItems).filter((item) => !peSelections[item]);
+=======
+
+      const missingSchoolItems = Object.keys(
+        schoolUniformItems[gender]
+      ).filter((item) => !schoolSelections[item]);
+
+      const missingPeItems = Object.keys(peUniformItems).filter(
+        (item) => !peSelections[item]
+      );
+
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
       if (missingSchoolItems.length || missingPeItems.length) {
         setMessage("Please select a size for every school uniform and PE uniform item.");
         return;
@@ -379,6 +710,7 @@ export default function Bau() {
       return;
     }
 
+<<<<<<< HEAD
     try {
       setMessage("Saving transaction to database...");
       const chosenBookTitle = selectedBookDetails ? selectedBookDetails.title : "Books";
@@ -400,15 +732,158 @@ export default function Bau() {
     }
   }
    return (
+=======
+    setMessage("");
+    setTicketNumber(
+      `BAU-${Math.floor(100000 + Math.random() * 900000)}`
+    );
+    setShowTicket(true);
+  }
+
+  /* ---------------------------------
+     GENERATED TICKET
+  --------------------------------- */
+
+  if (showTicket) {
+    return (
+      <div className="site-shell">
+        <Navbar />
+
+        <main className="bau-main bau-ticket-main">
+          <h1 className="bau-ticket-title">Your ticket</h1>
+
+          <section className="bau-ticket-card">
+            <p className="bau-ticket-control-label">Control number</p>
+            <h2 className="bau-ticket-control-number">{ticketNumber}</h2>
+
+            <div className="bau-ticket-details">
+              <h3>BUSINESS AFFAIRS UNIT</h3>
+
+              <p>
+                <strong>Request type:</strong> {category}
+              </p>
+
+              {category === "Books" && selectedBookDetails && (
+                <>
+                  <p>
+                    <strong>Book:</strong> {selectedBookDetails.title}
+                  </p>
+                  <p>
+                    <strong>Book Code:</strong> {selectedBookDetails.code}
+                  </p>
+                  <p>
+                    <strong>Price:</strong> ₱
+                    {selectedBookDetails.price.toFixed(2)}
+                  </p>
+                </>
+              )}
+
+              {category === "Uniform" && (
+                <>
+                  <p>
+                    <strong>Gender:</strong> {gender}
+                  </p>
+
+                  <p>
+                    <strong>School Uniform:</strong>
+                  </p>
+
+                  {Object.entries(schoolSelections).map(
+                    ([item, size]) => (
+                      <p key={item}>
+                        {item}: {size}
+                      </p>
+                    )
+                  )}
+
+                  <p>
+                    <strong>PE Uniform:</strong>
+                  </p>
+
+                  {Object.entries(peSelections).map(([item, size]) => (
+                    <p key={item}>
+                      {item}: {size}
+                    </p>
+                  ))}
+
+                  {nstpSize && (
+                    <p>
+                      <strong>NSTP Shirt:</strong> {nstpSize}
+                    </p>
+                  )}
+                </>
+              )}
+
+              <p>
+                <strong>Pickup Schedule:</strong>{" "}
+                {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
+                  "en-US",
+                  {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric",
+                  }
+                )}
+                {" · "}
+                {selectedTime}
+              </p>
+
+              <p className="bau-ticket-note">
+                Please bring the necessary payment and requirements
+                when claiming your items.
+              </p>
+
+              <p>Please keep a copy of your appointment ticket.</p>
+            </div>
+
+            <button
+              type="button"
+              className="bau-primary-button"
+              onClick={() => window.print()}
+            >
+              Save / Print Ticket
+            </button>
+
+            <button
+              type="button"
+              className="bau-primary-button"
+              onClick={() => setShowTicket(false)}
+            >
+              Back to BAU
+            </button>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  /* ---------------------------------
+     PAGE CONTENT
+  --------------------------------- */
+
+  return (
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
     <div className="site-shell">
       <Navbar />
 
       <main className="bau-main">
+        {/* PAGE HEADING */}
+
         <header className="bau-page-heading">
           <p className="bau-eyebrow">RTU CAMPUS SERVICES</p>
           <h1>Business Affairs Unit (BAU)</h1>
+<<<<<<< HEAD
           <p>Browse and select products and services offered by the Business Affairs Unit.</p>
+=======
+          <p>
+            Browse and select products and services offered by the
+            Business Affairs Unit.
+          </p>
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
         </header>
+
+        {/* PAGE NAVIGATION */}
 
         <div className="bau-step-heading">
           <button
@@ -422,11 +897,15 @@ export default function Bau() {
           <h2>{category || "Select a service"}</h2>
         </div>
 
+        {/* SERVICE SELECTION */}
+
         {!category && (
           <section className="bau-panel">
             <div className="bau-panel-heading">
               <h2>Available Services</h2>
-              <p>Choose the product or service you need to continue.</p>
+              <p>
+                Choose the product or service you need to continue.
+              </p>
             </div>
 
             <div className="bau-category-grid">
@@ -449,7 +928,14 @@ export default function Bau() {
             </div>
           </section>
         )}
+<<<<<<< HEAD
            {category === "Books" && (
+=======
+
+        {/* BOOK SELECTION */}
+
+        {category === "Books" && (
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
           <>
             <section className="bau-panel">
               <div className="bau-panel-heading">
@@ -459,15 +945,18 @@ export default function Bau() {
 
               <label className="bau-field">
                 <span>Select a Book *</span>
+
                 <select
                   value={selectedBook}
-                  onChange={(event) => {
-                    setSelectedBook(event.target.value);
-                    setMessage("");
-                  }}
+                  onChange={handleBookChange}
                 >
                   <option value="">-- Choose a book --</option>
+<<<<<<< HEAD
                   {liveBooks.map((book) => (
+=======
+
+                  {books.map((book) => (
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                     <option key={book.code} value={book.code}>
                       {book.title}
                     </option>
@@ -494,18 +983,27 @@ export default function Bau() {
             <PickupCalendar
               selectedDate={selectedDate}
               selectedTime={selectedTime}
-              onSelectDate={setSelectedDate}
-              onSelectTime={setSelectedTime}
+              onSelectDate={handleScheduleDate}
+              onSelectTime={handleScheduleTime}
             />
           </>
         )}
+
+        {/* UNIFORM SELECTION */}
 
         {category === "Uniform" && (
           <>
             <section className="bau-panel">
               <div className="bau-panel-heading">
                 <h2>1 · Your details</h2>
+<<<<<<< HEAD
                 <p>Choose your gender and select your uniform sizes. The NSTP shirt is optional.</p>
+=======
+                <p>
+                  Choose your gender and select your uniform sizes.
+                  The NSTP shirt is optional.
+                </p>
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
               </div>
 
               <div className="bau-form-field">
@@ -528,12 +1026,15 @@ export default function Bau() {
 
               {gender && (
                 <div className="bau-uniform-grid">
+                  {/* SCHOOL UNIFORM */}
+
                   <div className="bau-uniform-panel">
                     <div className="bau-uniform-panel-heading">
                       <h3>School Uniform</h3>
                       <p>{gender === "Male" ? "Choose your Polo and Pants sizes." : "Choose your Blouse, Pants, and Skirt sizes."}</p>
                     </div>
                     <div className="bau-clothing-grid">
+<<<<<<< HEAD
                       {Object.entries(schoolUniformItems[gender]).map(([item, product]) => (
                         <ClothingCard
                           key={item}
@@ -543,8 +1044,25 @@ export default function Bau() {
                           onSelectSize={(size) => handleClothingSize("school", item, size)}
                         />
                       ))}
+=======
+                      {Object.entries(schoolUniformItems[gender]).map(
+                        ([item, product]) => (
+                          <ClothingCard
+                            key={item}
+                            title={item}
+                            product={product}
+                            selectedSize={schoolSelections[item] || ""}
+                            onSelectSize={(size) =>
+                              handleClothingSize("school", item, size)
+                            }
+                          />
+                        )
+                      )}
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                     </div>
                   </div>
+
+                  {/* PE UNIFORM */}
 
                   <div className="bau-uniform-panel">
                     <div className="bau-uniform-panel-heading">
@@ -552,6 +1070,7 @@ export default function Bau() {
                       <p>Choose your PE T-Shirt and Pants sizes.</p>
                     </div>
                     <div className="bau-clothing-grid">
+<<<<<<< HEAD
                       {Object.entries(peUniformItems).map(([item, product]) => (
                         <ClothingCard
                           key={item}
@@ -561,13 +1080,32 @@ export default function Bau() {
                           onSelectSize={(size) => handleClothingSize("pe", item, size)}
                         />
                       ))}
+=======
+                      {Object.entries(peUniformItems).map(
+                        ([item, product]) => (
+                          <ClothingCard
+                            key={item}
+                            title={item}
+                            product={product}
+                            selectedSize={peSelections[item] || ""}
+                            onSelectSize={(size) =>
+                              handleClothingSize("pe", item, size)
+                            }
+                          />
+                        )
+                      )}
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
                     </div>
                   </div>
+
+                  {/* OPTIONAL NSTP SHIRT */}
 
                   <div className="bau-uniform-panel">
                     <div className="bau-uniform-panel-heading">
                       <h3>NSTP Shirt</h3>
-                      <p>Optional. Choose a size if you need an NSTP shirt.</p>
+                      <p>
+                        Optional. Choose a size if you need an NSTP shirt.
+                      </p>
                     </div>
                     <div className="bau-clothing-grid">
                       <ClothingCard
@@ -590,18 +1128,27 @@ export default function Bau() {
               <PickupCalendar
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
-                onSelectDate={setSelectedDate}
-                onSelectTime={setSelectedTime}
+                onSelectDate={handleScheduleDate}
+                onSelectTime={handleScheduleTime}
               />
             )}
           </>
         )}
 
+        {/* OTHER BAU SERVICES */}
+
         {category === "Graduation Picture" && (
           <section className="bau-panel bau-info-panel">
             <div className="bau-large-icon" aria-hidden="true">📸</div>
             <h2>Graduation Picture</h2>
+<<<<<<< HEAD
             <p>View information about the graduation pictorial service offered through BAU.</p>
+=======
+            <p>
+              View information about the graduation pictorial service
+              offered through BAU.
+            </p>
+>>>>>>> 900049fe121fb24b83c012f1c42255b705953328
           </section>
         )}
 
@@ -617,9 +1164,13 @@ export default function Bau() {
           <section className="bau-panel bau-info-panel">
             <div className="bau-large-icon" aria-hidden="true"><Store size={32} strokeWidth={1.8} /></div>
             <h2>Concessionaires</h2>
-            <p>View information about concessionaires offered through BAU.</p>
+            <p>
+              View information about concessionaires offered through BAU.
+            </p>
           </section>
         )}
+
+        {/* TICKET GENERATION */}
 
         {(category === "Books" || category === "Uniform") && (
           <section className="bau-action-section">

@@ -154,7 +154,7 @@
 }
 
 .hsu-service-icon {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 34px;
@@ -162,7 +162,12 @@
   flex-shrink: 0;
   border-radius: 7px;
   background: #e8ecf5;
-  font-size: 17px;
+  color: #2442c5;
+}
+
+.hsu-service-icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .hsu-service-copy {
@@ -763,16 +768,62 @@
     padding: 13px 10px 22px;
   }
 
+  .hsu-page-heading h1 {
+    font-size: 19px;
+  }
+
+  .hsu-step-heading {
+    align-items: flex-start;
+  }
+
+  .hsu-step-heading h2 {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .hsu-service-option {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .hsu-service-copy strong {
+    font-size: 12px;
+  }
+
+  .hsu-service-copy small {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
   .hsu-schedule-content {
     grid-template-columns: 1fr;
   }
 
   .hsu-calendar {
+    width: 100%;
     max-width: 100%;
+    padding: 12px;
+  }
+
+  .hsu-weekdays {
+    font-size: 11px;
+  }
+
+  .hsu-calendar-days button,
+  .hsu-calendar-days span {
+    height: 36px;
+    font-size: 12px;
   }
 
   .hsu-time-grid {
-    max-height: 350px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 320px;
+  }
+
+  .hsu-time-grid button {
+    min-height: 40px;
+    font-size: 11px;
   }
 
   .hsu-sidebar {
@@ -781,6 +832,24 @@
 
   .hsu-panel {
     padding: 12px;
+  }
+
+  .hsu-booking-submit {
+    width: 100%;
+  }
+
+  .hsu-booking-submit .hsu-primary-button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .hsu-ticket-actions {
+    flex-direction: column;
+  }
+
+  .hsu-ticket-actions button {
+    width: 100%;
+    min-height: 42px;
   }
 }
 
@@ -807,16 +876,4 @@
     border: 1px dashed #2442c5;
     break-inside: avoid;
   }
-}
-.hsu-service-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: #2442c5;
-}
-
-.hsu-service-icon svg {
-  width: 20px;
-  height: 20px;
 }

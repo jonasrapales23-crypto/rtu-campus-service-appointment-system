@@ -1,3 +1,4 @@
+
 /* ========================================
    MAIN PAGE
 ======================================== */
@@ -152,7 +153,7 @@
 }
 
 .bau-category-icon {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 34px;
@@ -160,7 +161,13 @@
   flex-shrink: 0;
   border-radius: 7px;
   background: #e8ecf5;
+  color: #2442c5;
   font-size: 17px;
+}
+
+.bau-category-icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .bau-category-copy {
@@ -597,6 +604,8 @@
 }
 
 @media (max-width: 650px) {
+  /* Schedule layout */
+
   .bau-schedule-content {
     grid-template-columns: 1fr;
   }
@@ -604,13 +613,202 @@
   .bau-time-grid {
     max-height: 350px;
   }
-}
 
-@media (max-width: 520px) {
+  /* Main page */
+
   .bau-main {
     padding: 13px 10px 22px;
   }
 
+  .bau-page-heading h1 {
+    font-size: 19px;
+    line-height: 1.35;
+  }
+
+  .bau-page-heading > p:last-child {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  /* Category selection */
+
+  .bau-category-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .bau-category-card {
+    min-height: 65px;
+    padding: 12px 10px;
+  }
+
+  .bau-category-copy strong {
+    font-size: 12px;
+  }
+
+  .bau-category-copy small {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* Book selection */
+
+  .bau-field select {
+    min-height: 44px;
+    font-size: 12px;
+  }
+
+  .bau-book-details {
+    padding: 12px;
+  }
+
+  .bau-book-details h3 {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Uniform selection */
+
+  .bau-uniform-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .bau-clothing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bau-clothing-card {
+    padding: 12px;
+  }
+
+  .bau-clothing-image {
+    height: 190px;
+  }
+
+  .bau-clothing-title {
+    align-items: center;
+    font-size: 12px;
+  }
+
+  .bau-clothing-title h3 {
+    font-size: 13px;
+  }
+
+  .bau-size-field select {
+    min-height: 42px;
+    font-size: 12px;
+  }
+
+  /* Size measurement tables */
+
+  .bau-size-table {
+    font-size: 10px;
+    table-layout: fixed;
+  }
+
+  .bau-size-table th,
+  .bau-size-table td {
+    padding: 7px 2px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Gender selection */
+
+  .bau-gender-button {
+    min-height: 42px;
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Calendar and time slots */
+
+  .bau-schedule-content,
+  .hsu-schedule-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .bau-pickup-section .hsu-calendar {
+    width: 100%;
+    padding: 12px;
+  }
+
+  .bau-pickup-section .hsu-calendar-days button,
+  .bau-pickup-section .hsu-calendar-days span {
+    height: 36px;
+    font-size: 12px;
+  }
+
+  .bau-pickup-section .hsu-weekdays {
+    font-size: 11px;
+  }
+
+  .bau-pickup-section .hsu-time-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 320px;
+  }
+
+  .bau-pickup-section .hsu-time-grid button {
+    min-height: 40px;
+    font-size: 11px;
+  }
+
+  /* Generate ticket */
+
+  .bau-action-section {
+    width: 100%;
+  }
+
+  .bau-action-section .bau-primary-button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .bau-message {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Information panels */
+
+  .bau-info-panel {
+    padding: 16px;
+  }
+
+  /* Generated ticket */
+
+  .bau-ticket-main {
+    padding: 13px 10px 22px;
+  }
+
+  .bau-ticket-title {
+    font-size: 19px;
+  }
+
+  .bau-ticket-card {
+    padding: 18px 12px;
+  }
+
+  .bau-ticket-control-number {
+    font-size: 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .bau-ticket-details {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+
+  .bau-ticket-card .bau-primary-button {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
+  }
+}
+
+@media (max-width: 520px) {
   .bau-panel {
     padding: 12px;
   }
@@ -619,6 +817,10 @@
     padding: 10px;
   }
 }
+
+/* ========================================
+   PRINT STYLES
+======================================== */
 
 @media print {
   body {
@@ -640,15 +842,33 @@
   }
 }
 
-.bau-category-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: #2442c5;
-}
+/* ========================================
+   EXTRA-SMALL SCREENS
+======================================== */
 
-.bau-category-icon svg {
-  width: 20px;
-  height: 20px;
+@media (max-width: 380px) {
+  .bau-main .bau-panel {
+    padding: 10px;
+  }
+
+  .bau-clothing-image {
+    height: 160px;
+  }
+
+  .bau-size-table {
+    font-size: 9px;
+  }
+
+  .bau-size-table th,
+  .bau-size-table td {
+    padding: 6px 1px;
+  }
+
+  .bau-pickup-section .hsu-time-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bau-step-heading h2 {
+    font-size: 13px;
+  }
 }

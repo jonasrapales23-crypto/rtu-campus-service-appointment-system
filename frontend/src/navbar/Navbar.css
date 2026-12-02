@@ -280,3 +280,73 @@
  .shared-admin-navbar .nav-drawer { display:flex; flex-direction:column; width:100%; padding:6px 16px; background:#2442c5; border-radius:8px; }
  .shared-admin-navbar .nav-drawer button { padding:13px 0; border:0; border-top:1px solid rgba(255,255,255,.25); background:transparent; color:#fff; font:inherit; font-size:15px; text-align:left; cursor:pointer; }
 }
+
+
+/* =================================
+   STUDENTTTTTTTTT
+================================= */
+
+@media (max-width: 650px) {
+  /* Allow the navbar to grow and wrap */
+  .navbar:not(.shared-admin-navbar) {
+    height: auto;
+    min-height: 120px;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  /* RTU logo */
+  .navbar:not(.shared-admin-navbar) .navbar-logo {
+    left: 12px;
+    top: 12px;
+    transform: none;
+    width: 48px;
+    height: 48px;
+  }
+
+  /* RTU-CCSAS branding */
+  .navbar:not(.shared-admin-navbar) .brand-name {
+    left: 70px;
+    top: 36px;
+    transform: translateY(-50%);
+    font-size: 17px;
+  }
+
+  /* Hamburger menu */
+  .navbar:not(.shared-admin-navbar) .nav-burger {
+    top: 15px;
+    right: 14px;
+    width: 42px;
+    height: 42px;
+    font-size: 26px;
+  }
+
+  /* Search bar gets its own row */
+  .navbar:not(.shared-admin-navbar) .service-search {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 42px;
+    box-sizing: border-box;
+    margin-top: 56px;
+  }
+
+  .navbar:not(.shared-admin-navbar) .service-search input {
+    font-size: 14px;
+  }
+
+  /* Mobile navigation drawer */
+  .navbar:not(.shared-admin-navbar) .nav-drawer {
+    flex: 0 0 100%;
+    width: 100%;
+    margin-top: 4px;
+    order: 5;
+  }
+
+  .navbar:not(.shared-admin-navbar) .nav-drawer a,
+  .navbar:not(.shared-admin-navbar) .nav-drawer button {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
