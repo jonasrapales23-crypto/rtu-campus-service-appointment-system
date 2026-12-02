@@ -45,26 +45,28 @@ export default function MyAppointments() {
   const [cancelling, setCancelling] = useState(null);
   const [rescheduling, setRescheduling] = useState(null);
 
-  // frontend/src/pages/MyAppointments.jsx
+  const currentStudentNumber = localStorage.getItem("studentNumber") || "";
+  const currentStudentName = localStorage.getItem("profileName") || "";
   
-  // Refetch mechanism connecting live to MySQL rows
+  // Direct numeric table mapping variable
+  const currentUserId = localStorage.getItem("userId") || "";
+
   function refresh() {
-    listAppointments().then((data) => {
+    listAppointments(currentStudentNumber, currentUserId).then((data) => {
       if (data && Array.isArray(data)) {
         setAppointments(data);
       }
     });
   }
 
+
+
   useEffect(() => {
     refresh();
-    
-    // Adjusted background poll loop to prevent rapid race condition overrides
     const syncInterval = setInterval(refresh, 8000);
     return () => clearInterval(syncInterval);
   }, []);
 
-  // Strict local mapping to ensure status updates stick visually on the student side
   const upcoming = appointments.filter((item) => {
     const status = String(item?.status || "").trim().toLowerCase();
     return status === "submitted" || status === "processing" || status === "ready for pickup" || status === "waiting";
@@ -76,8 +78,7 @@ export default function MyAppointments() {
   });
 
   const shown = tab === "upcoming" ? upcoming : history;
-
-  function confirmCancel() {
+    function confirmCancel() {
     if (!cancelling) return;
     cancelAppointment(cancelling.id).then(() => {
       setCancelling(null);
@@ -102,47 +103,19 @@ export default function MyAppointments() {
         <h1 className="srau-title">My appointments</h1>
 
         <div className="appt-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "upcoming"}
-            className={tab === "upcoming" ? "selected" : ""}
-            onClick={() => setTab("upcoming")}
-          >
-            Upcoming
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "history"}
-            className={tab === "history" ? "selected" : ""}
-            onClick={() => setTab("history")}
-          >
-            History
-          </button>
+          <button type="button" aria-selected={tab === "upcoming"} className={tab === "upcoming" ? "selected" : ""} onClick={() => setTab("upcoming")}>Upcoming</button>
+          <button type="button" aria-selected={tab === "history"} className={tab === "history" ? "selected" : ""} onClick={() => setTab("history")}>History</button>
         </div>
 
         {shown.length === 0 && (
           <p className="srau-fee-note">
-            {tab === "upcoming"
-              ? "You have no upcoming appointments. Pick an office on the home page to book one."
-              : "No past appointments yet."}
+            {tab === "upcoming" ? "You have no upcoming appointments. Pick an office on the home page to book one." : "No past appointments yet."}
           </p>
         )}
 
         {shown.map((item) => {
-          const canChange =
-            item.status === "Submitted" || item.status === "Processing";
-          
-          // 🟢 IMMERSIVE VISUAL BADGE CLASSES
-          const badge =
-            item.status === "Claimed" || item.status === "Completed" || item.status === "Served"
-              ? "ok"
-              : item.status === "Cancelled" || item.status === "No-show"
-                ? "bad"
-                : "info";
-
-          // Render clean UI presentation elements fallback pointers strings
+          const canChange = item.status === "Submitted" || item.status === "Processing";
+          const badge = (item.status === "Claimed" || item.status === "Completed" || item.status === "Served") ? "ok" : (item.status === "Cancelled" || item.status === "No-show") ? "bad" : "info";
           const displayStatus = item.status === "Claimed" ? "Claimed / Served" : item.status;
 
           return (
@@ -151,39 +124,21 @@ export default function MyAppointments() {
                 <strong>{item.student?.name || "Student Visitor"}</strong>
                 <span>{item.controlNumber}</span>
                 <span>
-                  {item.service} · {item.officeCode} ·{" "}
-                  {item.officeLetter === "H" ? "Appointment" : "Pickup"}{" "}
-                  {formatDate(parseDateKey(item.date))}, {item.time}
+                  {item.service} · {item.officeCode} · {item.officeLetter === "H" ? "Appointment" : "Pickup"} {formatDate(parseDateKey(item.date))}, {item.time}
                 </span>
 
                 {tab === "upcoming" && <Tracker status={item.status} />}
 
                 <div className="appt-actions">
-                  <a href={`/ticket?id=${encodeURIComponent(item.id)}`}>
-                    View ticket
-                  </a>
-
+                  <a href={`/ticket?id=${encodeURIComponent(item.id)}`}>View ticket</a>
                   {canChange && (
                     <>
-                      <button
-                        type="button"
-                        className="appt-reschedule"
-                        onClick={() => setRescheduling(item)}
-                      >
-                        Reschedule
-                      </button>
-                      <button
-                        type="button"
-                        className="appt-cancel"
-                        onClick={() => setCancelling(item)}
-                      >
-                        Cancel
-                      </button>
+                      <button type="button" className="appt-reschedule" onClick={() => setRescheduling(item)}>Reschedule</button>
+                      <button type="button" className="appt-cancel" onClick={() => setCancelling(item)}>Cancel</button>
                     </>
                   )}
                 </div>
               </div>
-
               <span className={`appt-badge ${badge}`}>{displayStatus}</span>
             </article>
           );
@@ -193,33 +148,13 @@ export default function MyAppointments() {
       </main>
 
       {cancelling && (
-        <Modal
-          title="Cancel this appointment?"
-          onClose={() => setCancelling(null)}
-          actions={
-            <>
-              <button
-                className="srau-generate-button srau-danger-button"
-                type="button"
-                onClick={confirmCancel}
-              >
-                Yes, cancel
-              </button>
-              <button
-                className="srau-secondary-button"
-                type="button"
-                onClick={() => setCancelling(null)}
-              >
-                Keep it
-              </button>
-            </>
-          }
-        >
-          <p>
-            {cancelling.service} · {cancelling.officeCode}
-            <br />
-            {cancelling.controlNumber}
-          </p>
+        <Modal title="Cancel this appointment?" onClose={() => setCancelling(null)} actions={
+          <>
+            <button className="srau-generate-button srau-danger-button" type="button" onClick={confirmCancel}>Yes, cancel</button>
+            <button className="srau-secondary-button" type="button" onClick={() => setCancelling(null)}>Keep it</button>
+          </>
+        }>
+          <p>{cancelling.service} · {cancelling.officeCode}<br />{cancelling.controlNumber}</p>
         </Modal>
       )}
 
@@ -228,10 +163,7 @@ export default function MyAppointments() {
           appointment={rescheduling}
           config={getOfficeConfig(rescheduling.officeCode)}
           onClose={() => setRescheduling(null)}
-          onSaved={() => {
-            setRescheduling(null);
-            refresh();
-          }}
+          onSaved={() => { setRescheduling(null); refresh(); }}
         />
       )}
     </div>

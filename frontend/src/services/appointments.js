@@ -108,34 +108,76 @@ function formatAppointment(item) {
 
 export function availableSlots(timeSlots, officeCode, date) { return timeSlots; }
 
-export async function listAppointments() {
+export async function listAppointments(studentNumber, userId) {
   try {
-    const response = await fetch(`${BACKEND_URL}/appointments`);
+    let url = `${BACKEND_URL}/appointments`;
+    
+    if (studentNumber || userId) {
+      url += `?studentNumber=${encodeURIComponent(studentNumber || "")}&userId=${encodeURIComponent(userId || "")}`;
+    }
+
+    const response = await fetch(url);
     const data = await response.json();
     if (!response.ok || !Array.isArray(data)) return [];
     return data.map(formatAppointment);
-  } catch { return []; }
+  } catch { 
+    return []; 
+  }
 }
+
 
 export async function getAppointment(id) {
   try {
-    const response = await fetch(`${BACKEND_URL}/appointments`);
+    const studentNumber = localStorage.getItem("studentNumber") || "";
+    const userId = localStorage.getItem("userId") || "";
+
+    let url = `${BACKEND_URL}/appointments`;
+    if (studentNumber || userId) {
+      url += `?studentNumber=${encodeURIComponent(studentNumber)}&userId=${encodeURIComponent(userId)}`;
+    }
+
+    const response = await fetch(url);
     const list = await response.json();
     if (!response.ok || !Array.isArray(list)) return null;
+    
     const formattedList = list.map(formatAppointment);
     return formattedList.find((item) => String(item.id) === String(id) || String(item.controlNumber) === String(id)) || null;
-  } catch { return null; }
+  } catch { 
+    return null; 
+  }
 }
+
+
 export async function createAppointment(payload) {
+  // Grab the exact student credentials stored in your browser local storage tabs
+  const cleanStudentNum = localStorage.getItem("studentNumber") || "";
+  const cleanProfileName = localStorage.getItem("profileName") || "";
+
+  // Explicit payload building that completely seals off admin keys from entering the request body
+  const alignedPayload = {
+    officeCode: payload.officeCode,
+    service: payload.service,
+    date: payload.date,
+    time: payload.time || payload.time_slot,
+    feeText: payload.feeText || "0.00",
+    studentNumber: cleanStudentNum,
+    profileName: cleanProfileName,
+    studentProgram: cleanStudentNum,
+    studentName: cleanProfileName
+  };
+
   const response = await fetch(`${BACKEND_URL}/appointments`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(alignedPayload),
   });
+  
   if (!response.ok) throw new Error("SERVER_ERROR");
   const result = await response.json();
   return formatAppointment(result);
 }
+
+
 
 export async function cancelAppointment(id) {
   try {

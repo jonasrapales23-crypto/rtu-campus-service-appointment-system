@@ -15,8 +15,8 @@ const seedServices = [
   { id: 14, name: "Concessionaires", available: true, eligibility: "Set by office", capacity: 0, fee: "0.00" }
 ];
 
-const navSections = ["Dashboard", "Queue", "Requests", "Slots", "Products", "Reports"];
-const closedStatuses = ["Cancelled"]; // Tracks color modifications live on active grids
+const navSections = ["Dashboard", "Appointments", "Slots", "Products", "Reports"];
+const closedStatuses = ["Cancelled", "Claimed", "No-show", "Served"];
 const badgeClass = (s) => String(s || "").toLowerCase().replaceAll(" ", "-");
 const initialSlots = [
   { time: "8:00 AM", capacity: 12, booked: 0, closed: false },
@@ -46,8 +46,7 @@ export default function BauAdmin() {
         setProducts((oldProducts) =>
           oldProducts.map((p, index) => {
             const dbMatch = dbServices.find(
-              (x) => String(x.service_name || "").toLowerCase().replace(/[^a-z0-9]/g, "") ===
-                     String(p.name || "").toLowerCase().replace(/[^a-z0-9]/g, "")
+              (x) => String(x.service_name || "").toLowerCase().trim() === String(p.name || "").toLowerCase().trim()
             );
             
             const fallbackDbRow = dbServices[index] || {};
@@ -79,11 +78,10 @@ export default function BauAdmin() {
   const [notice, setNotice] = useState("");
   const [walkIn, setWalkIn] = useState({ student: "", number: "", program: "BSIT", product: seedServices[0].name });
   const [slotDraft, setSlotDraft] = useState({ time: "8:00 AM", capacity: "12" });
-
   const today = rows.filter(r => r.date === selectedDate);
   const weekStart = new Date(`${selectedDate}T00:00:00`); weekStart.setDate(weekStart.getDate() - 6);
   const weekRows = rows.filter(r => r.date >= weekStart.toISOString().slice(0, 10) && r.date <= selectedDate);
-  const filtered = useMemo(() => rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.product}`.toLowerCase().includes(query.toLowerCase())), [rows, query]);
+  const filtered = useMemo(() => rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.product || r.service}`.toLowerCase().includes(query.toLowerCase())), [rows, query]);
   const activeQueue = today.filter(r => !closedStatuses.includes(r.status));
   const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16).map(hour => ({ hour, count: weekRows.filter(r => { const m = r.time.match(/(\d{1,2}):\d{2}\s*(AM|PM)/i); if (!m) return false; let h = Number(m[1]) % 12; if (m[2].toUpperCase() === "PM") h += 12; return h === hour; }).length }));
   const maxHour = Math.max(1, ...hours.map(h => h.count));
@@ -115,24 +113,17 @@ export default function BauAdmin() {
     finally { setIsSaving(false); }
   }
 
-  async function updateStatus(dbId, targetStatus) {
-    if (!dbId) return;
+  async function updateStatus(targetId, targetStatus) {
+    if (!targetId) return;
     try {
-      const lowerCasedStatus = String(targetStatus).toLowerCase().trim();
-      const backendStatus = lowerCasedStatus === "served" ? "claimed" : lowerCasedStatus;
-
-      await updateAdminStatus(dbId, backendStatus, "BAU Admin");
-
-      const visualBadgeText = backendStatus === "claimed" ? "Served" :
-                              backendStatus === "no-show" ? "No-show" : "Cancelled";
-
-      setRows((oldRows) => oldRows.map((r) => (r.dbId === dbId ? { ...r, status: visualBadgeText } : r)));
-      setNotice("Appointment record updated successfully.");
+      await updateAdminStatus(targetId, targetStatus, "BAU Admin");
+      setNotice("Appointment record updated successfully inside the database layers.");
       setModal(null);
-      setTimeout(() => { refreshData(); }, 400);
-    } catch (err) { console.error(err); setNotice("Failed to update status."); }
+      refreshData();
+    } catch (err) { console.error(err); setNotice("Failed to update status parameters."); }
   }
-   function openStudent(r) {
+
+  function openStudent(r) {
     setRecordQuery(r.number && r.number !== "Not provided" ? r.number : r.student);
     setExpandedStudent(r.number && r.number !== "Not provided" ? r.number : r.student);
     setSection("Records");
@@ -152,11 +143,13 @@ export default function BauAdmin() {
         date: selectedDate,
         time: "Walk-in",
         student: { name: walkIn.student.trim(), program: walkIn.program },
+        studentName: walkIn.student.trim(),
+        studentProgram: walkIn.number.trim(),
         feeText: "0.00",
       });
       setWalkIn({ student: "", number: "", program: "BSIT", product: products[0]?.name || "Books" });
       setModal(null);
-      setSection("Queue");
+      setSection("Appointments");
       setNotice("Walk-in saved to database.");
       refreshData();
     } catch (err) {
@@ -174,7 +167,6 @@ export default function BauAdmin() {
     URL.revokeObjectURL(url);
     setNotice("Report exported as CSV.");
   }
-
   function table(list, actions = false) {
     return (
       <div className="misu-table-wrap">
@@ -192,21 +184,29 @@ export default function BauAdmin() {
           </thead>
           <tbody>
             {list.map(r => (
-              <tr key={r.dbId || r.id}>
+              <tr key={r.id}>
                 <td>{r.id}</td>
                 <td>
                   <button type="button" className="misu-student-link" onClick={() => openStudent(r)}>{r.student}</button>
                   <small>{r.number} · {r.program}</small>
                 </td>
-                <td>{r.product}</td>
+<td>{r.product || r.service}</td>
                 <td>{r.date}<small>{r.time}</small></td>
                 <td>{r.type}</td>
                 <td><span className={`misu-badge ${badgeClass(r.status)}`}>{r.status}</span></td>
                 {actions && (
                   <td>
                     <div className="misu-row-actions">
-                      {!closedStatuses.includes(r.status) && <button type="button" className="misu-btn small" onClick={() => setModal({ type: "verify", row: r })}>Verify / mark served</button>}
-                      {!closedStatuses.includes(r.status) && <button type="button" className="misu-btn small outline" onClick={() => updateStatus(r.dbId, "no-show")}>No-show</button>}
+                      {!closedStatuses.includes(r.status) && (
+                        <button type="button" className="misu-btn small" onClick={() => setModal({ type: "verify", row: r })}>
+                          Verify / mark served
+                        </button>
+                      )}
+                      {!closedStatuses.includes(r.status) && (
+                        <button type="button" className="misu-btn small outline" onClick={() => updateStatus(r.id, "no-show")}>
+                          No-show
+                        </button>
+                      )}
                     </div>
                   </td>
                 )}
@@ -218,7 +218,8 @@ export default function BauAdmin() {
       </div>
     );
   }
-    return (
+
+  return (
     <div className="misu-shell rtu-shell bau-shell">
       <Navbar accountType="bau-admin" adminSection={section === "Records" ? "Reports" : section} onAdminNavigate={item => { setSection(item); setNotice(""); setQuery(""); }} />
       
@@ -226,7 +227,7 @@ export default function BauAdmin() {
         <header className="misu-heading">
           <div>
             <p className="misu-eyebrow">BUSINESS AFFAIRS UNIT</p>
-            <h1>{section === "Queue" ? "Today's queue" : section === "Requests" ? "Online requests" : section === "Products" ? "Products" : section === "Slots" ? "Slot management" : section === "Records" ? "Student records" : section}</h1>
+            <h1>BAU · {section === "Appointments" ? "Active Appointments" : section}</h1>
             <p className="muted">Manage BAU bookings, product requests, pickups, and daily capacity.</p>
           </div>
           <label className="bau-date">Working date<input type="date" value={selectedDate} onChange={e => e.target.value && setSelectedDate(e.target.value)} /></label>
@@ -237,16 +238,15 @@ export default function BauAdmin() {
         {section === "Dashboard" && (
           <>
             <div className="misu-stats">
-              <button type="button" onClick={() => setSection("Queue")}><strong>{today.length}</strong><span>Appointments today · View queue ↗</span></button>
-              <button type="button" className="green" onClick={() => { setSection("Requests"); setBookingFilters({ ...bookingFilters, date: selectedDate, status: "Served" }); }}><strong>{today.filter(r => r.status === "Served" || r.status === "Claimed").length}</strong><span>Served today · View bookings ↗</span></button>
-              <button type="button" className="red" onClick={() => { setSection("Requests"); setBookingFilters({ ...bookingFilters, date: selectedDate, status: "No-show" }); }}><strong>{today.filter(r => r.status === "No-show").length}</strong><span>No-shows · Review records ↗</span></button>
+              <button type="button" onClick={() => setSection("Appointments")}><strong>{rows.filter(r => r.date === selectedDate && !closedStatuses.includes(r.status)).length}</strong><span>Active today · View list ↗</span></button>
+              <button type="button" className="green" onClick={() => setSection("Reports")}><strong>{today.filter(r => r.status === "Claimed" || r.status === "Served").length}</strong><span>Served today · View reports ↗</span></button>
+              <button type="button" className="red" onClick={() => setSection("Reports")}><strong>{today.filter(r => r.status === "No-show").length}</strong><span>No-shows · Review records ↗</span></button>
             </div>
             <div className="misu-columns">
               <section className="misu-panel">
                 <h2>Needs attention</h2>
-                <button type="button" className="misu-attention" onClick={() => { setSection("Requests"); setBookingFilters({ ...bookingFilters, date: selectedDate, status: "All statuses", type: "Booked" }); }}><b>{today.filter(r => r.type === "Booked" && !closedStatuses.includes(r.status)).length} students booked for today</b><span>Review today's appointment list</span></button>
-                <button type="button" className="misu-attention" onClick={() => { setSection("Queue"); setQueueFilters({ ...queueFilters, type: "Walk-in" }); }}><b>{today.filter(r => r.type === "Walk-in" && !closedStatuses.includes(r.status)).length} walk-ins waiting</b><span>Added by staff · View queue</span></button>
-                <button type="button" className="misu-attention" onClick={() => setSection("Slots")}><b>{slots.filter(s => !s.closed && s.capacity > 0 && s.booked >= s.capacity).length} slots are full</b><span>Manage today's capacity</span></button>
+                <button type="button" className="misu-attention" onClick={() => setSection("Appointments")}><b>{today.filter(r => r.type === "Booked" && !closedStatuses.includes(r.status)).length} online bookings today</b><span>Review active appointment dashboard rails</span></button>
+                <button type="button" className="misu-attention" onClick={() => setSection("Appointments")}><b>{today.filter(r => r.type === "Walk-in" && !closedStatuses.includes(r.status)).length} window walk-ins waiting</b><span>Added by staff counters</span></button>
               </section>
               <section className="misu-panel">
                 <h2>Today's bookings by time</h2>
@@ -260,246 +260,97 @@ export default function BauAdmin() {
             </div>
             <section className="misu-panel">
               <div className="bau-section-head">
-                <h2>Today's active queue</h2>
-                <button className="misu-btn" type="button" onClick={() => setModal({ type: "walkin" })}>+ Add walk-in</button>
+                <h2>Today's active dashboard queue</h2>
+                <button className="misu-btn" type="button" onClick={() => setModal({ type: "walkin" })}>+</button>
               </div>
-              {table(activeQueue, true)}
+              {table(rows.filter(r => r.date === selectedDate && !closedStatuses.includes(r.status)), true)}
             </section>
           </>
         )}
-   {section === "Queue" && (
+          {section === "Appointments" && (
           <>
             <div className="misu-toolbar misu-filters">
               <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search control number, student or student number" />
               <select value={queueFilters.product} onChange={e => setQueueFilters({ ...queueFilters, product: e.target.value })}><option>All products</option>{products.map(s => <option key={s.name}>{s.name}</option>)}</select>
-              <select value={queueFilters.status} onChange={e => setQueueFilters({ ...queueFilters, status: e.target.value })}><option>All statuses</option>{["Booked", "Waiting", "Submitted", "Processing", "Ready for pickup", "Served", "No-show", "Cancelled"].map(s => <option key={s}>{s}</option>)}</select>
-              <select value={queueFilters.type} onChange={e => setQueueFilters({ ...queueFilters, type: e.target.value })}><option>All types</option><option>Booked</option><option>Walk-in</option></select>
-              <button className="misu-btn" type="button" onClick={() => setModal({ type: "walkin" })}>+ Add walk-in</button>
             </div>
-            <p className="muted">No-shows and served appointments are excluded by default from the active queue.</p>
-            {table(filtered.filter(r => r.date === selectedDate && !closedStatuses.includes(r.status) && (queueFilters.product === "All products" || r.product === queueFilters.product) && (queueFilters.status === "All statuses" || r.status === queueFilters.status) && (queueFilters.type === "All types" || r.type === queueFilters.type)), true)}
-          </>
-        )}
-
-        {section === "Requests" && (
-          <>
-            <div className="misu-toolbar misu-filters">
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search control number or student" />
-              <select value={bookingFilters.date} onChange={e => setBookingFilters({ ...bookingFilters, date: e.target.value })}><option>All dates</option>{[...new Set([...rows.map(r => r.date), selectedDate])].sort().map(d => <option key={d}>{d}</option>)}</select>
-              <select value={bookingFilters.status} onChange={e => setBookingFilters({ ...bookingFilters, status: e.target.value })}><option>All statuses</option>{[...new Set([...rows.map(r => r.status), "Cancelled"])].sort().map(s => <option key={s}>{s}</option>)}</select>
-              <select value={bookingFilters.product} onChange={e => setBookingFilters({ ...bookingFilters, product: e.target.value })}><option>All products</option>{products.map(s => <option key={s.name}>{s.name}</option>)}</select>
-              <select value={bookingFilters.type} onChange={e => setBookingFilters({ ...bookingFilters, type: e.target.value })}><option>All types</option><option>Booked</option><option>Walk-in</option></select>
-            </div>
-            {table(filtered.filter(r => (bookingFilters.date === "All dates" || r.date === bookingFilters.date) && (bookingFilters.status === "All statuses" || r.status === bookingFilters.status) && (bookingFilters.product === "All products" || r.product === bookingFilters.product) && (bookingFilters.type === "All types" || r.type === bookingFilters.type)), true)}
+            <p className="muted">Finalized appointments automatically move straight into the Reports archive list.</p>
+            {table(filtered.filter(r => !closedStatuses.includes(r.status) && (queueFilters.product === "All products" || String(r.product || r.service).toLowerCase().trim() === queueFilters.product.toLowerCase().trim())), true)}
           </>
         )}
 
         {section === "Records" && (
           <>
-            <section className="misu-panel bau-records-back"><button type="button" className="misu-btn outline" onClick={() => setSection("Reports")}>← Back to reports</button><p className="muted">Student records are accessed through Reports.</p></section>
+            <section className="misu-panel bau-records-back"><button type="button" className="misu-btn outline" onClick={() => setSection("Reports")}>← Back to reports</button></section>
             <div className="misu-toolbar"><input value={recordQuery} onChange={e => { setRecordQuery(e.target.value); setExpandedStudent(""); }} placeholder="Search student name or student number" /></div>
             {[...new Map(rows.filter(r => `${r.student} ${r.number}`.toLowerCase().includes(recordQuery.toLowerCase())).map(r => [`${r.number}-${r.student}`, r])).values()].map(r => {
-              const key = r.number && r.number !== "Not provided" ? r.number : r.student;
-              const history = rows.filter(x => x.number === r.number && x.student === r.student).sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
-              return <section className="misu-panel misu-record" key={`${r.number}-${r.student}`}><button type="button" className="misu-record-title" onClick={() => setExpandedStudent(expandedStudent === key ? "" : key)}><span><h2>{r.student}</h2><p>{r.number} · {r.program}</p></span><span>{expandedStudent === key || recordQuery.trim() ? "Hide history ↑" : "View appointment history ↓"}</span></button>{(expandedStudent === key || recordQuery.trim()) && <><h3>BAU appointment history</h3><div className="misu-table-wrap"><table className="misu-table"><thead><tr><th>Date</th><th>Service</th><th>Type</th><th>Control no.</th><th>Status</th></tr></thead><tbody>{history.map(x => <tr key={x.id}><td>{x.date}</td><td>{x.product}</td><td>{x.type}</td><td>{x.id}</td><td><span className={`misu-badge ${badgeClass(x.status)}`}>{x.status}</span></td></tr>)}</tbody></table></div></>}</section>;
+              const key = r.number || r.student;
+              return <section className="misu-panel misu-record" key={`${r.number}-${r.student}`}><button type="button" className="misu-record-title" onClick={() => setExpandedStudent(expandedStudent === key ? "" : key)}><span><h2>{r.student}</h2><p>{r.number} · {r.program}</p></span></button>{(expandedStudent === key || recordQuery.trim()) && <div className="misu-table-wrap"><table className="misu-table"><thead><tr><th>Date</th><th>Service</th><th>Control no.</th><th>Status</th></tr></thead><tbody>{rows.filter(x => x.number === r.number).map(x => <tr key={x.id}><td>{x.date}</td><td>{x.product || x.service}</td><td>{x.id}</td><td><span className={`misu-badge ${badgeClass(x.status)}`}>{x.status}</span></td></tr>)}</tbody></table></div>}</section>;
             })}
-            {!rows.some(r => `${r.student} ${r.number}`.toLowerCase().includes(recordQuery.toLowerCase())) && <section className="misu-panel"><p>No student records match that search.</p></section>}
           </>
         )}
 
-        {section === "Slots" && <CalendarSlotManagement officeName="BAU" slots={slots} setSlots={setSlots} selectedDate={selectedDate} setSelectedDate={setSelectedDate} getDayStatus={dayStatus} note="BAU bookings are available 1 day ahead. Capacity is managed per product (Books 350 · Uniforms 250 · Sablay 200 · Graduation pictorial 200). Schedules are managed by BAU head/staff." onNotice={setNotice} />}
+        {section === "Slots" && <CalendarSlotManagement officeName="BAU" slots={slots} setSlots={setSlots} selectedDate={selectedDate} setSelectedDate={setSelectedDate} getDayStatus={dayStatus} onNotice={setNotice} />}
 
         {section === "Products" && (
           <>
             <section className="misu-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
                 <h2 style={{ margin: 0 }}>Services and General Category Fees</h2>
-                <button className="misu-btn" type="button" disabled={isSaving} onClick={handleSaveAllFees} style={{ background: "#2442c5", padding: "8px 16px" }}>
-                  {isSaving ? "Synchronizing Matrix..." : "Save Base Category Fees"}
-                </button>
+                <button className="misu-btn" type="button" disabled={isSaving} onClick={handleSaveAllFees} style={{ background: "#2442c5" }}>{isSaving ? "Synchronizing..." : "Save Base Fees"}</button>
               </div>
               <div className="misu-table-wrap">
                 <table className="misu-table">
-                  <thead>
-                    <tr>
-                      <th>Service Category</th>
-                      <th>Status</th>
-                      <th>Base Fee</th>
-                      <th>Catalog Configuration</th>
-                    </tr>
-                  </thead>
+                  <thead><tr><th>Service Category</th><th>Status</th><th>Base Fee</th><th>Catalog</th></tr></thead>
                   <tbody>
                     {products.map((s, i) => (
                       <tr key={s.name}>
                         <td><b>{s.name}</b></td>
-                        <td>
-                          <button className={`misu-toggle ${s.available ? "on" : ""}`} type="button" onClick={() => setProducts(old => old.map((x, j) => i === j ? { ...x, available: !x.available } : x))}>
-                            {s.available ? "Active" : "Off"}
-                          </button>
-                        </td>
-                        <td>
-                          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                            <span style={{ fontWeight: "bold", color: "#14213d" }}>₱</span>
-                            <input className="misu-inline" type="text" value={s.fee} style={{ width: "80px", textAlign: "right" }} onChange={(e) => handleFeeChange(i, e.target.value)} onBlur={() => handleFeeBlur(i)} />
-                          </div>
-                        </td>
-                        <td>
-                          {(s.name === "Books" || s.name === "Uniforms") ? (
-                            <button className="misu-btn small" type="button" onClick={async () => {
-                              const targetServiceId = s.name === "Books" ? 10 : 11;
-                              if (modal?.type === `show-${s.name.toLowerCase()}`) {
-                                setModal(null);
-                              } else {
-                                const list = await fetchSubServices(targetServiceId);
-                                setModal({ type: `show-${s.name.toLowerCase()}`, serviceId: targetServiceId, items: list, draftCode: "", draftName: "", draftFee: "0.00" });
-                              }
-                            }}>
-                              {modal?.type === `show-${s.name.toLowerCase()}` ? "Hide Catalog ↑" : `Expand ${s.name} Catalog ↓`}
-                            </button>
-                          ) : (
-                            <span className="muted">—</span>
-                          )}
-                        </td>
+                        <td><button type="button" className={`misu-toggle ${s.available ? "on" : ""}`} onClick={() => setProducts(old => old.map((x, j) => i === j ? { ...x, available: !x.available } : x))}>{s.available ? "Active" : "Off"}</button></td>
+                        <td>₱<input className="misu-inline" type="text" value={s.fee} style={{ width: "80px", textAlign: "right" }} onChange={(e) => handleFeeChange(i, e.target.value)} onBlur={() => handleFeeBlur(i)} /></td>
+                        <td>{(s.name === "Books" || s.name === "Uniforms") ? <button className="misu-btn small" type="button" onClick={async () => { const id = s.name === "Books" ? 10 : 11; if (modal?.type === `show-${s.name.toLowerCase()}`) setModal(null); else { const list = await fetchSubServices(id); setModal({ type: `show-${s.name.toLowerCase()}`, serviceId: id, items: list }); } }}>{modal?.type === `show-${s.name.toLowerCase()}` ? "Hide" : "Expand ↓"}</button> : <span className="muted">—</span>}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </section>
-             {modal && (modal.type === "show-books" || modal.type === "show-uniforms") && (
+            {modal && (modal.type === "show-books" || modal.type === "show-uniforms") && (
               <section className="misu-panel" style={{ marginTop: "20px", borderLeft: "4px solid #2442c5", paddingLeft: "20px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "15px" }}>
-                  <div>
-                    <h3 style={{ margin: 0 }}>Specific Sub-Items Configuration Matrix</h3>
-                    <p className="muted" style={{ margin: 0, fontSize: "12px" }}>Manage targeted individual inventory prices and toggles.</p>
-                  </div>
-                  <button className="misu-btn" type="button" style={{ background: "#10b981" }} onClick={async () => {
-                    setIsSaving(true);
-                    await updateBatchSubServices(modal.items, "BAU Head Staff");
-                    setNotice("Inventory options matrix successfully synchronized with active queries.");
-                    setIsSaving(false);
-                    setModal(null);
-                  }}>
-                    Save Sub-Item Structural Changes
-                  </button>
+                  <h3>Specific Sub-Items Configuration Matrix</h3>
+                  <button className="misu-btn" type="button" style={{ background: "#10b981" }} onClick={async () => { setIsSaving(true); await updateBatchSubServices(modal.items, "BAU Head Staff"); setNotice("Inventory Options Updated."); setIsSaving(false); setModal(null); }}>Save Sub-Item Changes</button>
                 </div>
-
                 <div className="misu-table-wrap" style={{ maxHeight: "350px", overflowY: "auto" }}>
                   <table className="misu-table">
-                    <thead>
-                      <tr>
-                        <th>Variant Description Details</th>
-                        <th>Status</th>
-                        <th>Price Config</th>
-                      </tr>
-                    </thead>
+                    <thead><tr><th>Variant Details</th><th>Status</th><th>Price</th></tr></thead>
                     <tbody>
                       {modal.items.map((subItem, subIdx) => (
-                        <tr key={subItem.id} style={{ opacity: subItem.available ? 1 : 0.5 }}>
+                        <tr key={subItem.id}>
                           <td><b>{subItem.name}</b></td>
-                          <td>
-                            <button 
-                              type="button"
-                              className={`misu-toggle ${subItem.available ? "on" : ""}`} 
-                              onClick={() => {
-                                const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, available: !b.available } : b);
-                                setModal({ ...modal, items: updated });
-                              }}
-                            >
-                              {subItem.available ? "Available" : "Disabled"}
-                            </button>
-                          </td>
-                          <td>
-                            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                              <strong>₱</strong>
-                              <input 
-                                className="misu-inline" 
-                                type="text" 
-                                value={subItem.fee} 
-                                style={{ width: "80px", textAlign: "right" }}
-                                onChange={(e) => {
-                                  const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, fee: e.target.value.replace(/[^0-9.]/g, "") } : b);
-                                  setModal({ ...modal, items: updated });
-                                }}
-                                onBlur={() => {
-                                  const updated = modal.items.map((b, bIdx) => {
-                                    if (subIdx === bIdx) {
-                                      const parsed = parseFloat(b.fee);
-                                      return { ...b, fee: !isNaN(parsed) ? parsed.toFixed(2) : "0.00" };
-                                    }
-                                    return b;
-                                  });
-                                  setModal({ ...modal, items: updated });
-                                }}
-                              />
-                            </div>
-                          </td>
+                          <td><button type="button" className={`misu-toggle ${subItem.available ? "on" : ""}`} onClick={() => { const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, available: !b.available } : b); setModal({ ...modal, items: updated }); }}>{subItem.available ? "Available" : "Disabled"}</button></td>
+                          <td>₱<input className="misu-inline" type="text" value={subItem.fee} style={{ width: "80px", textAlign: "right" }} onChange={(e) => { const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, fee: e.target.value.replace(/[^0-9.]/g, "") } : b); setModal({ ...modal, items: updated }); }} /></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-
-                <div style={{ background: "#f8f9fa", padding: "15px", borderRadius: "6px", marginTop: "20px", border: "1px solid #e5e7eb" }}>
-                  <h4 style={{ margin: "0 0 10px 0" }}>+ Append Fresh Inventory Sub-Variant</h4>
-                  <div style={{ display: "flex", gap: "15px", alignItems: "flex-end" }}>
-                    <label style={{ width: "140px", fontSize: "13px" }}>
-                      Identifier/Code *
-                      <input 
-                        type="text" 
-                        placeholder={modal.type === "show-books" ? "e.g., 6523" : "e.g., Male-Polo"} 
-                        value={modal.draftCode || ""} 
-                        style={{ width: "100%", padding: "6px", marginTop: "4px" }} 
-                        onChange={(e) => setModal({ ...modal, draftCode: e.target.value })} 
-                      />
-                    </label>
-                    <label style={{ flex: 1, fontSize: "13px" }}>
-                      Full Description Name *
-                      <input 
-                        type="text" 
-                        placeholder={modal.type === "show-books" ? "e.g., Understanding the Self" : "e.g., Polo Men Size XL"} 
-                        value={modal.draftName || ""} 
-                        style={{ width: "100%", padding: "6px", marginTop: "4px" }} 
-                        onChange={(e) => setModal({ ...modal, draftName: e.target.value })} 
-                      />
-                    </label>
-                    <label style={{ width: "120px", fontSize: "13px" }}>
-                      Price (PHP)
-                      <input 
-                        type="text" 
-                        placeholder="0.00" 
-                        value={modal.draftFee || "0.00"} 
-                        style={{ width: "100%", padding: "6px", marginTop: "4px", textAlign: "right" }} 
-                        onChange={(e) => setModal({ ...modal, draftFee: e.target.value.replace(/[^0-9.]/g, "") })} 
-                      />
-                    </label>
-                    <button className="misu-btn" type="button" style={{ height: "34px", padding: "0 15px" }} onClick={async () => {
-                      if (!modal.draftCode || !modal.draftCode.trim()) return alert("Please specify an inventory reference identifier code.");
-                      if (!modal.draftName || !modal.draftName.trim()) return alert("Enter item configuration title details first.");
-                      
-                      const standardizedCombinedName = `${modal.draftCode.trim()} — ${modal.draftName.trim()}`;
-                      await createSubService(modal.serviceId, { name: standardizedCombinedName, fee: modal.draftFee });
-                      
-                      const list = await fetchSubServices(modal.serviceId);
-                      setModal({ ...modal, items: list, draftCode: "", draftName: "", draftFee: "0.00" });
-                    }}>
-                      Append Sub-Item
-                    </button>
-                  </div>
-                </div>
               </section>
             )}
           </>
         )}
-           {section === "Reports" && (
+        {section === "Reports" && (
           <>
-            <section className="misu-panel bau-records-access"><div><h2>Student records</h2><p className="muted">Search students and review their appointment history.</p></div><button type="button" className="misu-btn" onClick={() => { setSection("Records"); setRecordQuery(""); setExpandedStudent(""); }}>Open student records</button></section>
-            <div className="misu-stats"><div><strong>{weekRows.length}</strong><span>Appointments this week</span></div><div className="green"><strong>{weekRows.filter(r => ["Served", "Ready for pickup", "Claimed", "Done"].includes(r.status)).length}</strong><span>Completed</span></div><div className="red"><strong>{weekRows.filter(r => r.status === "No-show").length}</strong><span>No-shows</span></div></div>
+            <section className="misu-panel bau-records-access"><div><h2>Student records</h2><p className="muted">Search students and review historical data logs metrics.</p></div><button type="button" className="misu-btn" onClick={() => { setSection("Records"); setRecordQuery(""); setExpandedStudent(""); }}>Open student records</button></section>
+            <div className="misu-stats"><div><strong>{weekRows.length}</strong><span>Appointments this week</span></div><div className="green"><strong>{weekRows.filter(r => ["Claimed", "Served", "Done"].includes(r.status)).length}</strong><span>Completed</span></div><div className="red"><strong>{weekRows.filter(r => r.status === "No-show").length}</strong><span>No-shows</span></div></div>
             <div className="misu-columns">
-              <section className="misu-panel"><h2>Busiest hours</h2>{hours.map(({ hour, count }) => <div className="misu-bar-row" key={hour}><span>{hour > 12 ? hour - 12 : hour}:00 {hour >= 12 ? "PM" : "AM"} <small>({count})</small></span><div><i style={{ width: `${count / maxHour * 100}%` }} /></div></div>)}</section>
+              <section className="misu-panel"><h2>Busiest hours</h2>{hours.map(({ hour, count }) => <div className="misu-bar-row" key={hour}><span>{hour}:00 slots <small>({count})</small></span><div><i style={{ width: `${count / maxHour * 100}%` }} /></div></div>)}</section>
               <section className="misu-panel"><h2>Most booked products</h2>{products.map(s => <div className="misu-product-row" key={s.name}><span>{s.name}</span><b>{weekRows.filter(r => r.product === s.name).length} visits</b></div>)}<button type="button" className="misu-btn" onClick={exportCSV}>Export CSV</button></section>
             </div>
-            <section className="misu-panel"><h2>All appointments</h2><div className="misu-toolbar"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search report by student or control number" /></div>{table(filtered, false)}</section>
+            <section className="misu-panel">
+              <h2>All Appointments Master History Archive</h2>
+              <div className="misu-toolbar"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search report by student or control number" /></div>
+              {table(filtered, false)}
+            </section>
           </>
         )}
       </main>
@@ -507,24 +358,19 @@ export default function BauAdmin() {
       {modal && modal.type === "walkin" && (
         <div className="misu-overlay">
           <section className="misu-modal" role="dialog" aria-modal="true">
-            <button type="button" className="misu-close" onClick={() => setModal(null)} aria-label="Close">×</button>
-            <h2>Add walk-in student</h2>
-            <p className="muted">No ticket is created. The walk-in is recorded in the queue and reports.</p>
+            <button type="button" className="misu-close" onClick={() => setModal(null)}>×</button>
+            <h2>Add counter walk-in student</h2>
             <form className="misu-form" onSubmit={addWalkin}>
               <label>Student name<input required value={walkIn.student} onChange={e => setWalkIn({ ...walkIn, student: e.target.value })} /></label>
               <label>Student number<input required value={walkIn.number} onChange={e => setWalkIn({ ...walkIn, number: e.target.value })} /></label>
-              <label>Program<select value={walkIn.program} onChange={e => setWalkIn({ ...walkIn, program: e.target.value })}>{["BSIT", "BSCS", "BSBA", "BSED", "BEED", "Other"].map(p => <option key={p}>{p}</option>)}</select></label>
+              <label>Program<select value={walkIn.program} onChange={e => setWalkIn({ ...walkIn, program: e.target.value })}><option>BSIT</option><option>BSCS</option><option>BSBA</option></select></label>
               <label>Service<select value={walkIn.product} onChange={e => setWalkIn({ ...walkIn, product: e.target.value })}>{products.filter(s => s.available).map(s => <option key={s.name}>{s.name}</option>)}</select></label>
               <button className="misu-btn">Save walk-in</button>
             </form>
           </section>
         </div>
       )}
-
-      {modal && modal.type === "slot" && <div className="misu-overlay"><section className="misu-modal" role="dialog" aria-modal="true"><button type="button" className="misu-close" onClick={() => setModal(null)}>×</button><h2>Add appointment slot</h2><form className="misu-form" onSubmit={e => { e.preventDefault(); setSlots(old => [...old, { time: slotDraft.time, capacity: Number(slotDraft.capacity) || 12, booked: 0, closed: false }]); setModal(null); setNotice("Appointment slot added."); }}><label>Time<input required value={slotDraft.time} onChange={e => setSlotDraft({ ...slotDraft, time: e.target.value })} /></label><label>Capacity<input type="number" min="1" required value={slotDraft.capacity} onChange={e => setSlotDraft({ ...slotDraft, capacity: e.target.value })} /></label><button className="misu-btn">Save slot</button></form></section></div>}
-      {modal && modal.type === "capacity" && <div className="misu-overlay"><section className="misu-modal" role="dialog" aria-modal="true"><button type="button" className="misu-close" onClick={() => setModal(null)}>×</button><h2>Change slot capacity</h2><form className="misu-form" onSubmit={e => { e.preventDefault(); setSlots(old => old.map((s, i) => i === modal.index ? { ...s, capacity: Math.max(s.booked, Number(slotDraft.capacity) || s.capacity), closed: false } : s)); setModal(null); setNotice("Slot capacity updated."); }}><label>New capacity<input type="number" min="1" value={slotDraft.capacity} onChange={e => setSlotDraft({ ...slotDraft, capacity: e.target.value })} /></label><button className="misu-btn">Save capacity</button></form></section></div>}
-      {modal && modal.type === "product" && <div className="misu-overlay"><section className="misu-modal" role="dialog" aria-modal="true"><button type="button" className="misu-close" onClick={() => setModal(null)}>×</button><h2>Edit product eligibility</h2><form className="misu-form" onSubmit={e => { e.preventDefault(); setProducts(old => old.map((s, i) => i === modal.index ? { ...s, eligibility: slotDraft.time.trim() || s.eligibility } : s)); setSlotDraft({ ...slotDraft, time: "8:00 AM" }); setModal(null); setNotice("Service eligibility updated."); }}><label>Eligibility<input value={slotDraft.time} onChange={e => setSlotDraft({ ...slotDraft, time: e.target.value })} placeholder="Eligibility" /></label><button className="misu-btn">Save changes</button></form></section></div>}
-      {modal && modal.type === "verify" && <VerifyAtCounterModal item={modal.row} fields={[{ label: "Name", value: modal.row.student }, { label: "Student number", value: modal.row.number }, { label: "Product", value: modal.row.product }]} officeLabel="BAU · Business Affairs Unit" onClose={() => setModal(null)} onComplete={status => updateStatus(modal.row.dbId, status === "Served" ? "claimed" : "no-show")} />}
+      {modal?.type === "verify" && <VerifyAtCounterModal item={modal.row} fields={[{ label: "Name", value: modal.row.student }, { label: "Student no.", value: modal.row.number }]} officeLabel="BAU · Business Affairs" onClose={() => setModal(null)} onComplete={status => updateStatus(modal.row.id, status === "Served" ? "claimed" : "no-show")} />}
     </div>
   );
 }

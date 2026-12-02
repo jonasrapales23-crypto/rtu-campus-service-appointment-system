@@ -127,17 +127,20 @@ export default function VerifyDocument() {
           </form>
 
           {/* OCR RESULT VERDICT ANALYTICS INFERENCE PANEL */}
-          {verdictSheet && (
+            {verdictSheet && (
             <div style={{ marginTop: "30px", padding: "20px", borderRadius: "8px", borderLeft: `5px solid ${verdictSheet.verdict === "accepted" ? "#10b981" : "#b4232c"}`, background: "#f9fafb" }}>
               <h2 style={{ fontSize: "18px", margin: "0 0 10px 0", color: verdictSheet.verdict === "accepted" ? "#10b981" : "#b4232c" }}>
                 {verdictSheet.verdict === "accepted" ? "✅ Document Verified & Accepted" : "❌ Document Inspection Rejected"}
               </h2>
 
+              {/* FIXED STRUCTURAL LOOKUP PATH MATCHES */}
               {verdictSheet.readable === false ? (
-                <p style={{ margin: 0, fontSize: "14px" }}>{verdictSheet.reasons?.[0]}</p>
+                <p style={{ margin: 0, fontSize: "14px", color: "#b4232c", fontWeight: "bold" }}>
+                  Image Processing Error: Document is unreadable or text quality is too low.
+                </p>
               ) : (
                 <div style={{ fontSize: "14px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                  <p><strong>Detected Structural Type:</strong> <span className="misu-badge" style={{ padding: "3px 8px", fontSize: "12px" }}>{verdictSheet.detected_type}</span> ({Math.round(verdictSheet.type_confidence * 100)}% match confidence)</p>
+                  <p><strong>Detected Structural Type:</strong> <span className="misu-badge" style={{ padding: "3px 8px", fontSize: "12px", background: "#e5e7eb" }}>{verdictSheet.detected_type}</span> ({Math.round(verdictSheet.type_confidence * 100)}% match confidence)</p>
                   
                   <div>
                     <strong style={{ display: "block", marginBottom: "5px" }}>Fuzzy String Name Match Scorecard Grid:</strong>

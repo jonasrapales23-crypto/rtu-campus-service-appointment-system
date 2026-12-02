@@ -7,7 +7,7 @@ import "../styles/Login.css";
 import "../styles/Srau.css";
 import "../styles/Features.css";
 
-const OFFICE_LEGEND = "R = Registrar, H = Health, B = Business Affairs, M = MIS";
+const OFFICE_LEGEND = "R = Registrar, H = Health, B = Business Affairs, M = MISU";
 
 export default function Ticket() {
   const id = new URLSearchParams(window.location.search).get("id");
