@@ -528,4 +528,36 @@ app.put("/api/admin/sub-services/batch", async (req, res) => {
   }
 });
 
+// SUPERADMIN BATCH UPDATE MASTER SERVICES FEES IN REAL TIME
+app.put("/api/superadmin/services/batch", async (req, res) => {
+  const { services } = req.body;
+  if (!services || !Array.isArray(services)) {
+    return res.status(400).json({ error: "Invalid services dataset payload wrapper inputs." });
+  }
+
+  try {
+    await db.query("START TRANSACTION");
+    
+    for (let s of services) {
+      // Commits the modified text fields straight back to your live table keys
+      await db.query(
+        "UPDATE services SET service_name = ?, fee_text = ? WHERE id = ?",
+        [String(s.service).trim(), String(s.fee).trim(), parseInt(s.id)]
+      );
+    }
+    
+    await db.query(
+      'INSERT INTO audit_logs (action, details, ip_address) VALUES ("SYSTEM_WIDE_PRICING_UPDATE", "SuperAdmin modified master pricing index fees configuration", ?)',
+      [req.ip]
+    );
+    
+    await db.query("COMMIT");
+    res.json({ success: true, message: "Master pricing matrices saved successfully." });
+  } catch (err) {
+    await db.query("ROLLBACK");
+    console.error("SuperAdmin Master Save Exception Trace:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.listen(PORT, () => console.log(`Backend Server running on port ${PORT}`));
