@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { createAppointment, fetchAdminAppointments, updateAdminStatus, fetchOfficeServices, updateServiceFee, fetchSubServices, createSubService, updateBatchSubServices } from "../../services/appointments.js";
+import { 
+  createAppointment, 
+  fetchAdminAppointments, 
+  updateAdminStatus, 
+  fetchOfficeServices, 
+  updateServiceFee, 
+  fetchSubServices, 
+  updateBatchSubServices 
+} from "../../services/appointments.js";
 import Navbar from "../../navbar/Navbar.jsx";
 import CalendarSlotManagement from "../CalendarSlotManagement/CalendarSlotManagement.jsx";
 import VerifyAtCounterModal from "../components/VerifyAtCounterModal.jsx";
@@ -18,12 +26,13 @@ const seedServices = [
 const navSections = ["Dashboard", "Appointments", "Slots", "Products", "Reports"];
 const closedStatuses = ["Cancelled", "Claimed", "No-show", "Served"];
 const badgeClass = (s) => String(s || "").toLowerCase().replaceAll(" ", "-");
+
 const initialSlots = [
   { time: "8:00 AM", capacity: 12, booked: 0, closed: false },
-  { time: "8:30 AM", capacity: 12, booked: 12, closed: false },
-  { time: "9:00 AM", capacity: 12, booked: 3, closed: false },
-  { time: "10:00 AM", capacity: 12, booked: 12, closed: false },
-  { time: "1:00 PM", capacity: 12, booked: 1, closed: false },
+  { time: "8:30 AM", capacity: 12, booked: 0, closed: false },
+  { time: "9:00 AM", capacity: 12, booked: 0, closed: false },
+  { time: "10:00 AM", capacity: 12, booked: 0, closed: false },
+  { time: "1:00 PM", capacity: 12, booked: 0, closed: false },
   { time: "1:30 PM", capacity: 0, booked: 0, closed: true }
 ];
 
@@ -33,6 +42,13 @@ export default function BauAdmin() {
   const [products, setProducts] = useState(seedServices);
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [isSaving, setIsSaving] = useState(false);
+  const [query, setQuery] = useState("");
+  const [recordQuery, setRecordQuery] = useState("");
+  const [expandedStudent, setExpandedStudent] = useState("");
+  const [queueFilters, setQueueFilters] = useState({ product: "All products", status: "All statuses", type: "All types" });
+  const [notice, setNotice] = useState("");
+  const [walkIn, setWalkIn] = useState({ student: "", number: "", program: "BSIT", product: seedServices[0].name });
+  const [modal, setModal] = useState(null);
 
   function refreshData() {
     fetchAdminAppointments("BAU").then((liveData) => {
@@ -48,7 +64,6 @@ export default function BauAdmin() {
             const dbMatch = dbServices.find(
               (x) => String(x.service_name || "").toLowerCase().trim() === String(p.name || "").toLowerCase().trim()
             );
-            
             const fallbackDbRow = dbServices[index] || {};
             const resolvedId = dbMatch ? dbMatch.id : (fallbackDbRow.id || (index + 10));
             const liveFee = dbMatch ? (dbMatch.fee_text ?? dbMatch.fee) : (fallbackDbRow.fee_text ?? fallbackDbRow.fee ?? p.fee);
@@ -67,23 +82,27 @@ export default function BauAdmin() {
   useEffect(() => {
     refreshData();
   }, [selectedDate]);
-
   const { slots, setSlots, dayStatus } = useDailySlots({ template: initialSlots, rows, selectedDate });
-  const [query, setQuery] = useState("");
-  const [recordQuery, setRecordQuery] = useState("");
-  const [expandedStudent, setExpandedStudent] = useState("");
-  const [queueFilters, setQueueFilters] = useState({ product: "All products", status: "All statuses", type: "All types" });
-  const [bookingFilters, setBookingFilters] = useState({ date: "All dates", status: "All statuses", product: "All products", type: "All types" });
-  const [modal, setModal] = useState(null);
-  const [notice, setNotice] = useState("");
-  const [walkIn, setWalkIn] = useState({ student: "", number: "", program: "BSIT", product: seedServices[0].name });
-  const [slotDraft, setSlotDraft] = useState({ time: "8:00 AM", capacity: "12" });
   const today = rows.filter(r => r.date === selectedDate);
-  const weekStart = new Date(`${selectedDate}T00:00:00`); weekStart.setDate(weekStart.getDate() - 6);
+  const weekStart = new Date(`${selectedDate}T00:00:00`); 
+  weekStart.setDate(weekStart.getDate() - 6);
   const weekRows = rows.filter(r => r.date >= weekStart.toISOString().slice(0, 10) && r.date <= selectedDate);
   const filtered = useMemo(() => rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.product || r.service}`.toLowerCase().includes(query.toLowerCase())), [rows, query]);
-  const activeQueue = today.filter(r => !closedStatuses.includes(r.status));
-  const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16).map(hour => ({ hour, count: weekRows.filter(r => { const m = r.time.match(/(\d{1,2}):\d{2}\s*(AM|PM)/i); if (!m) return false; let h = Number(m[1]) % 12; if (m[2].toUpperCase() === "PM") h += 12; return h === hour; }).length }));
+  
+  // Safe Analytics Distribution Calculations
+  const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16).map(hour => ({ 
+    hour, 
+    count: weekRows.filter(r => { 
+      const timeStr = String(r.time || r.time_slot || "");
+      const m = timeStr.match(/(\d{1,2}):\d{2}\s*(AM|PM)/i); 
+      if (m) {
+        let h = Number(m[1]) % 12; 
+        if (m[2].toUpperCase() === "PM") h += 12; 
+        return h === hour; 
+      }
+      return Number(timeStr.split(":")[0]) === hour;
+    }).length 
+  }));
   const maxHour = Math.max(1, ...hours.map(h => h.count));
 
   function handleFeeChange(index, value) {
@@ -152,19 +171,14 @@ export default function BauAdmin() {
       setSection("Appointments");
       setNotice("Walk-in saved to database.");
       refreshData();
-    } catch (err) {
-      setNotice("Failed to save walk-in: " + err.message);
-    }
+    } catch (err) { setNotice("Failed to save walk-in: " + err.message); }
   }
 
   function exportCSV() {
-    const csv = ["Control number,Student,Student number,Program,Service,Date,Time,Type,Status", ...rows.map(r => [r.id, r.student, r.number, r.program, r.product, r.date, r.time, r.type, r.status].map(v => `"${String(v).replaceAll('"', '""')}"`).join(","))].join("\n");
+    const csv = ["Control number,Student,Student number,Program,Service,Date,Time,Type,Status", ...rows.map(r => [r.id, r.student, r.number, r.program, r.product || r.service, r.date, r.time, r.type, r.status].map(v => `"${String(v).replaceAll('"', '""')}"`).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");
-    a.href = url;
-    a.download = "bau-report.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    a.href = url; a.download = "bau-report.csv"; a.click(); URL.revokeObjectURL(url);
     setNotice("Report exported as CSV.");
   }
   function table(list, actions = false) {
@@ -190,7 +204,7 @@ export default function BauAdmin() {
                   <button type="button" className="misu-student-link" onClick={() => openStudent(r)}>{r.student}</button>
                   <small>{r.number} · {r.program}</small>
                 </td>
-<td>{r.product || r.service}</td>
+                <td>{r.product || r.service}</td>
                 <td>{r.date}<small>{r.time}</small></td>
                 <td>{r.type}</td>
                 <td><span className={`misu-badge ${badgeClass(r.status)}`}>{r.status}</span></td>
@@ -253,7 +267,15 @@ export default function BauAdmin() {
                 <div className="misu-table-wrap">
                   <table className="misu-table">
                     <thead><tr><th>Time</th><th>Booked</th><th>Capacity</th></tr></thead>
-                    <tbody>{slots.slice(0, 5).map(s => <tr key={s.time}><td>{s.time}</td><td>{s.booked}</td><td>{s.closed ? "Closed" : s.capacity}</td></tr>)}</tbody>
+                    <tbody>
+                      {slots.slice(0, 5).map(s => (
+                        <tr key={s.time}>
+                          <td>{s.time}</td>
+                          <td>{s.booked}</td>
+                          <td>{s.closed ? "Closed" : s.capacity}</td>
+                        </tr>
+                      ))}
+                    </tbody>
                   </table>
                 </div>
               </section>
@@ -267,7 +289,7 @@ export default function BauAdmin() {
             </section>
           </>
         )}
-          {section === "Appointments" && (
+        {section === "Appointments" && (
           <>
             <div className="misu-toolbar misu-filters">
               <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search control number, student or student number" />
@@ -340,12 +362,53 @@ export default function BauAdmin() {
         )}
         {section === "Reports" && (
           <>
-            <section className="misu-panel bau-records-access"><div><h2>Student records</h2><p className="muted">Search students and review historical data logs metrics.</p></div><button type="button" className="misu-btn" onClick={() => { setSection("Records"); setRecordQuery(""); setExpandedStudent(""); }}>Open student records</button></section>
-            <div className="misu-stats"><div><strong>{weekRows.length}</strong><span>Appointments this week</span></div><div className="green"><strong>{weekRows.filter(r => ["Claimed", "Served", "Done"].includes(r.status)).length}</strong><span>Completed</span></div><div className="red"><strong>{weekRows.filter(r => r.status === "No-show").length}</strong><span>No-shows</span></div></div>
-            <div className="misu-columns">
-              <section className="misu-panel"><h2>Busiest hours</h2>{hours.map(({ hour, count }) => <div className="misu-bar-row" key={hour}><span>{hour}:00 slots <small>({count})</small></span><div><i style={{ width: `${count / maxHour * 100}%` }} /></div></div>)}</section>
-              <section className="misu-panel"><h2>Most booked products</h2>{products.map(s => <div className="misu-product-row" key={s.name}><span>{s.name}</span><b>{weekRows.filter(r => r.product === s.name).length} visits</b></div>)}<button type="button" className="misu-btn" onClick={exportCSV}>Export CSV</button></section>
+            <section className="misu-panel bau-records-access">
+              <div>
+                <h2>Student records</h2>
+                <p className="muted">Search students and review historical data logs metrics.</p>
+              </div>
+              <button type="button" className="misu-btn" onClick={() => { setSection("Records"); setRecordQuery(""); setExpandedStudent(""); }}>
+                Open student records
+              </button>
+            </section>
+            
+            <div className="misu-stats">
+              <div><strong>{weekRows.length}</strong><span>Appointments this week</span></div>
+              <div className="green"><strong>{weekRows.filter(r => ["Claimed", "Served", "Done"].includes(r.status)).length}</strong><span>Completed</span></div>
+              <div className="red"><strong>{weekRows.filter(r => r.status === "No-show").length}</strong><span>No-shows</span></div>
             </div>
+            
+            <div className="misu-columns">
+              <section className="misu-panel">
+                <h2>Busiest hours</h2>
+                {hours.map(({ hour, count }) => (
+                  <div className="misu-bar-row" key={hour}>
+                    <span>{hour === 12 ? "12:00 PM" : hour > 12 ? `${hour - 12}:00 PM` : `${hour}:00 AM`} slots <small>({count})</small></span>
+                    <div><i style={{ width: `${maxHour > 0 ? (count / maxHour) * 100 : 0}%` }} /></div>
+                  </div>
+                ))}
+              </section>
+              
+              <section className="misu-panel">
+                <h2>Most booked products</h2>
+                {products.map(s => {
+                  const matchingVisitsCount = weekRows.filter(r => {
+                    const rawTargetName = String(r.product || r.service || r.sub_service_text || "").toLowerCase().trim();
+                    const currentCategoryName = String(s.name || "").toLowerCase().trim();
+                    return rawTargetName.includes(currentCategoryName) || currentCategoryName.includes(rawTargetName);
+                  }).length;
+
+                  return (
+                    <div className="misu-product-row" key={s.name}>
+                      <span>{s.name}</span>
+                      <b>{matchingVisitsCount} visits</b>
+                    </div>
+                  );
+                })}
+                <button type="button" className="misu-btn" onClick={exportCSV}>Export CSV</button>
+              </section>
+            </div>
+            
             <section className="misu-panel">
               <h2>All Appointments Master History Archive</h2>
               <div className="misu-toolbar"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search report by student or control number" /></div>
@@ -370,7 +433,16 @@ export default function BauAdmin() {
           </section>
         </div>
       )}
-      {modal?.type === "verify" && <VerifyAtCounterModal item={modal.row} fields={[{ label: "Name", value: modal.row.student }, { label: "Student no.", value: modal.row.number }]} officeLabel="BAU · Business Affairs" onClose={() => setModal(null)} onComplete={status => updateStatus(modal.row.id, status === "Served" ? "claimed" : "no-show")} />}
+      
+      {modal?.type === "verify" && (
+        <VerifyAtCounterModal 
+          item={modal.row} 
+          fields={[{ label: "Name", value: modal.row.student }, { label: "Student no.", value: modal.row.number }]} 
+          officeLabel="BAU · Business Affairs" 
+          onClose={() => setModal(null)} 
+          onComplete={status => updateStatus(modal.row.id, status === "Served" ? "claimed" : "no-show")} 
+        />
+      )}
     </div>
   );
 }

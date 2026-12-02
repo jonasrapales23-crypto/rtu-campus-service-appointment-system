@@ -29,6 +29,9 @@ export default function SuperAdmin() {
   const [notice, setNotice] = useState("");
   const [forecastOffice, setForecastOffice] = useState("SRAU");
 
+  const [busiestHours, setBusiestHours] = useState([]);
+  const [requestedServices, setRequestedServices] = useState([]);
+
   async function loadLiveOfficeMetrics() {
     try {
       const officeNames = ["HSU", "SRAU", "MISU", "BAU"];
@@ -49,9 +52,7 @@ export default function SuperAdmin() {
           return { ...office, booked: officeRows.length, done: doneCount, noShow: noShowCount, status: currentStatus };
         })
       );
-    } catch (err) {
-      console.error(err);
-    }
+    } catch (err) { console.error(err); }
   }
 
   async function fetchLiveServicesMatrix() {
@@ -65,14 +66,25 @@ export default function SuperAdmin() {
         Array.isArray(rows) ? rows.map(r => ({ id: r.id, office: officesList[idx], service: r.service_name, fee: r.fee_text, processing: "Set by office", pickup: "Yes" })) : []
       );
       setServices(mapped);
-    } catch (err) {
-      console.error(err);
-    }
+    } catch (err) { console.error(err); }
+  }
+
+  async function loadRealTimeAnalytics() {
+    try {
+      const hoursRes = await fetch("http://localhost:5000/api/superadmin/analytics/busiest-hours");
+      const hoursData = await hoursRes.json();
+      if (Array.isArray(hoursData)) setBusiestHours(hoursData);
+
+      const servicesRes = await fetch("http://localhost:5000/api/superadmin/analytics/requested-services");
+      const servicesData = await servicesRes.json();
+      if (Array.isArray(servicesData)) setRequestedServices(servicesData);
+    } catch (err) { console.error(err); }
   }
 
   useEffect(() => {
     loadLiveOfficeMetrics();
     fetchLiveServicesMatrix();
+    loadRealTimeAnalytics();
     fetchAuditLogs().then(liveLogs => { if (liveLogs) setAudit(liveLogs); });
   }, [section]);
 
@@ -85,18 +97,14 @@ export default function SuperAdmin() {
   async function toggleOffice(name) {
     try {
       setNotice(`Updating office status for ${name}...`);
-      const response = await fetch(`http://localhost:5000/api/superadmin/offices/${name}/toggle`, {
-        method: "PUT"
-      });
+      const response = await fetch(`http://localhost:5000/api/superadmin/offices/${name}/toggle`, { method: "PUT" });
       const result = await response.json();
       if (response.ok) {
         setOffices(prev => prev.map(o => o.name === name ? { ...o, status: result.status } : o));
         logAction(`${name} office status changed to ${result.status}`);
         setNotice(`${name} status successfully updated to ${result.status.toLowerCase()}.`);
       }
-    } catch (err) {
-      setNotice("Database transaction failure: " + err.message);
-    }
+    } catch (err) { setNotice("Database transaction failure: " + err.message); }
   }
   function go(item) { setSection(item); setNotice(""); }
 
@@ -138,8 +146,24 @@ export default function SuperAdmin() {
         <section className="sa-panel"><div className="sa-panel-heading"><div><h2>Appointments today by office</h2><p>Quick overview of workload and availability.</p></div><button className="sa-button sa-button-light" onClick={() => go("Offices")}>Manage offices</button></div>
           <div className="sa-table-wrap"><table><thead><tr><th>Office</th><th>Booked</th><th>Done</th><th>No-show</th><th>Status</th><th>Action</th></tr></thead><tbody>{offices.map(o => <tr key={o.name}><td><strong>{o.name}</strong></td><td>{o.booked}</td><td>{o.done}</td><td>{o.noShow}</td><td><span className={`sa-status ${o.status === "Open" ? "is-open" : "is-closed"}`}>{o.status}</span></td><td><button className="sa-text-button" onClick={() => { setOfficeFilter(o.name); go("Offices"); }}>View office</button></td></tr>)}</tbody></table></div>
         </section>
-        <div className="sa-two-grid"><section className="sa-panel"><div className="sa-panel-heading"><div><h2>Busiest hours</h2><p>Sample appointments by hour.</p></div></div><div className="sa-mini-chart">{[{t:"8 AM",v:38},{t:"9 AM",v:72},{t:"10 AM",v:88},{t:"11 AM",v:56},{t:"12 PM",v:32},{t:"1 PM",v:68},{t:"2 PM",v:47}].map(x=><div className="sa-bar-col" key={x.t}><div className="sa-bar" style={{height:`${x.v}%`}} title={`${x.v} appointments`} /><small>{x.t}</small></div>)}</div></section>
-          <section className="sa-panel"><div className="sa-panel-heading"><div><h2>Most requested services</h2><p>Illustrative service demand.</p></div></div><div className="sa-service-rank"><div><span className="sa-rank">01</span><span>Registration form</span><b>High</b></div><div><span className="sa-rank">02</span><span>Transcript of Records</span><b>High</b></div><div><span className="sa-rank">03</span><span>Dental consultation</span><b>Medium</b></div></div></section></div>
+        <div className="sa-two-grid">
+          <section className="sa-panel">
+            <div className="sa-panel-heading"><div><h2>Busiest hours</h2><p>Live allocation metrics tracking directly from transaction logs.</p></div></div>
+            <div className="sa-mini-chart">
+              {busiestHours.length > 0 ? busiestHours.map(x => (
+                <div className="sa-bar-col" key={x.t}><div className="sa-bar" style={{height:`${x.v}%`}} title={`${x.rawCount} bookings`} /><small>{x.t}</small></div>
+              )) : <p className="sa-empty-text">No active data points to plot.</p>}
+            </div>
+          </section>
+          <section className="sa-panel">
+            <div className="sa-panel-heading"><div><h2>Most requested services</h2><p>Live rank aggregation based on structural system demand charts.</p></div></div>
+            <div className="sa-service-rank">
+              {requestedServices.length > 0 ? requestedServices.map(x => (
+                <div key={x.rank}><span className="sa-rank">{x.rank}</span><span>{x.name}</span><b>{x.demand}</b></div>
+              )) : <p className="sa-empty-text">No data entries logged yet.</p>}
+            </div>
+          </section>
+        </div>
       </>}
       {section === "Offices" && <>
         <section className="sa-panel">

@@ -614,4 +614,57 @@ app.get("/api/superadmin/offices/:code/status", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// SUPERADMIN: GET BUSIEST HOURS ANALYTICS FREQUENCIES
+app.get("/api/superadmin/analytics/busiest-hours", async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT 
+        HOUR(time_slot) as hour_num,
+        TIME_FORMAT(time_slot, '%h %p') as time_label,
+        COUNT(*) as count
+      FROM appointments
+      WHERE status != 'cancelled'
+      GROUP BY HOUR(time_slot)
+      ORDER BY HOUR(time_slot) ASC
+    `);
+    
+    // Find maximum count to calculate percentage heights dynamically on frontend
+    const maxCount = rows.reduce((max, r) => r.count > max ? r.count : max, 0);
+    const formatted = rows.map(r => ({
+      t: r.time_label.replace(/^0/, ""), // Strips leading zeros (e.g. 08 AM -> 8 AM)
+      v: maxCount > 0 ? Math.round((r.count / maxCount) * 100) : 0,
+      rawCount: r.count
+    }));
+    
+    res.json(formatted);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// SUPERADMIN: GET MOST REQUESTED SERVICES RANKINGS
+app.get("/api/superadmin/analytics/requested-services", async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT 
+        IFNULL(a.sub_service_text, s.service_name) as service_name,
+        COUNT(*) as count
+      FROM appointments a
+      LEFT JOIN services s ON a.service_id = s.id
+      GROUP BY service_name
+      ORDER BY count DESC
+      LIMIT 3
+    `);
+    
+    const formatted = rows.map((r, idx) => ({
+      rank: String(idx + 1).padStart(2, "0"),
+      name: r.service_name,
+      demand: r.count > 10 ? "High" : r.count > 4 ? "Medium" : "Low"
+    }));
+    
+    res.json(formatted);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 app.listen(PORT, () => console.log(`Backend Server running on port ${PORT}`));
