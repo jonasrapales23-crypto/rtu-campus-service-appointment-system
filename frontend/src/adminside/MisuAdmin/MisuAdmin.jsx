@@ -269,7 +269,15 @@ export default function MisuAdmin() {
   const filtered = rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.service}`.toLowerCase().includes(query.toLowerCase()));
   return (
     <div className="misu-shell">
-      <Navbar accountType="misu-admin" adminSection={section} onAdminNavigate={setSection} />
+<Navbar 
+  accountType="misu-admin" 
+  adminSection={section === "Queue" || section === "Requests" ? "Appointments" : section} 
+  onAdminNavigate={item => { 
+    setSection(item === "Appointments" ? "Queue" : item); 
+    setNotice(""); 
+    setQuery(""); 
+  }} 
+/>
       
       <main className="misu-main">
         <div className="misu-heading">

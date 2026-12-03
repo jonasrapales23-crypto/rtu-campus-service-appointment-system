@@ -13,16 +13,6 @@ const servicesList = [
   { id: "diploma", title: "Diploma", description: "Request a copy or replacement of your diploma." },
 ];
 
-const timeSlots = [
-  { time: "8:00 AM", left: 12 },
-  { time: "9:00 AM", left: 9 },
-  { time: "9:30 AM", left: 6 },
-  { time: "10:00 AM", left: 0 },
-  { time: "10:30 AM", left: 4 },
-  { time: "1:00 PM", left: 11 },
-  { time: "1:30 PM", left: 8 },
-];
-
 function addWorkingDays(date, count) {
   const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   let added = 0;
@@ -100,6 +90,52 @@ function Calendar({ selectedDate, onSelectDate, earliestPickup }) {
   );
 }
 
+function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointmentsRows, timeSlots }) {
+  const selectedDateKey = getDateKey(selectedDate);
+  const selectedDateLabel = formatDate(selectedDate);
+
+  return (
+    <div className="hsu-time-column">
+      <h3>{selectedDateLabel}</h3>
+      <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
+        {timeSlots.map((slot) => {
+          const currentSlotTimeLabel = slot.time;
+          
+          const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => 
+            r.date === selectedDateKey &&
+            String(r.time || r.time_slot || "").trim().toUpperCase().replace(/\s+/g, " ") === currentSlotTimeLabel.trim().toUpperCase().replace(/\s+/g, " ") &&
+            !["Cancelled", "cancelled"].includes(r.status)
+          ).length : 0;
+
+          const balanceRemaining = Math.max(0, slot.capacity - activeBookingsCount);
+          const isClosedFlag = slot.closed === 1 || slot.closed === true;
+          const isFull = balanceRemaining === 0 || isClosedFlag;
+
+          return (
+            <button 
+              key={currentSlotTimeLabel} 
+              type="button" 
+              disabled={isFull} 
+              className={`${selectedTime === currentSlotTimeLabel ? "selected" : ""} ${isFull ? "slot-full-disabled" : ""}`} 
+              onClick={() => onSelectTime(currentSlotTimeLabel)}
+              style={isFull ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}
+            >
+              {currentSlotTimeLabel}
+              {isClosedFlag ? (
+                <span style={{ color: "#6b7280", fontSize: "11px" }}> · Closed</span>
+              ) : isFull ? (
+                <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
+              ) : (
+                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} left</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {!selectedTime && <p className="hsu-selection-hint">Please select an appointment time.</p>}
+    </div>
+  );
+}
 export default function Srau() {
   const [step, setStep] = useState("services");
   const [service, setService] = useState(servicesList[0]);
@@ -115,14 +151,18 @@ export default function Srau() {
   const [receiverId, setReceiverId] = useState(null);
   const [receiverName, setReceiverName] = useState("");
 
+  const [appointmentsRows, setAppointmentsRows] = useState([]);
+  const [timeSlots, setTimeSlots] = useState([]);
+
   const today = useMemo(() => {
     const d = new Date(); d.setHours(0, 0, 0, 0); return d;
   }, []);
 
   const earliestPickup = useMemo(() => addWorkingDays(today, 5), [today]);
   const [selectedDate, setSelectedDate] = useState(() => addWorkingDays(new Date(), 5));
-  const [selectedTime, setSelectedTime] = useState("9:00 AM");
+  const [selectedTime, setSelectedTime] = useState("");
   const [message, setMessage] = useState("");
+
   useEffect(() => {
     fetch("http://localhost:5000/api/admin/services/4/sub-services")
       .then((res) => res.json())
@@ -148,6 +188,20 @@ export default function Srau() {
       .catch((err) => console.error("Database master SRAU service lookup error:", err));
   }, []);
 
+  useEffect(() => {
+    fetch("http://localhost:5000/api/admin/appointments/SRAU")
+      .then((res) => res.json())
+      .then((data) => { if (Array.isArray(data)) setAppointmentsRows(data); })
+      .catch((err) => console.error("Dynamic student slot tracker error:", err));
+  }, [selectedDate]);
+
+  useEffect(() => {
+    fetch("http://localhost:5000/api/slots/SRAU")
+      .then((res) => res.json())
+      .then((data) => { if (Array.isArray(data)) setTimeSlots(data); })
+      .catch((err) => console.error("Database slots load crash:", err));
+  }, []);
+
   const calculatedFee = useMemo(() => {
     if (service.id === "tor") {
       const currentLevelMatch = liveTorLevels.find(l => l.name.toLowerCase().includes(torLevel.toLowerCase()));
@@ -159,13 +213,11 @@ export default function Srau() {
     }
   }, [service, torLevel, liveTorLevels, allBaseServices, stampFee]);
 
-  const selectedDateLabel = useMemo(() => formatDate(selectedDate), [selectedDate]);
-
   function chooseService(item) {
     setService(item);
     setStep("booking");
     setMessage("");
-    setSelectedTime("9:00 AM");
+    setSelectedTime("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -238,7 +290,7 @@ export default function Srau() {
     setReceiverId(null);
     setReceiverName("");
     setSelectedDate(earliestPickup);
-    setSelectedTime("9:00 AM");
+    setSelectedTime("");
     setMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -263,7 +315,7 @@ export default function Srau() {
             <section className="hsu-panel">
               <div className="hsu-panel-heading">
                 <h2>Available Services</h2>
-                <p>Choose the document or service you need.</p>
+                <p>Choose the document or service you need to proceed with your transaction configuration parameters.</p>
               </div>
 
               <div className="srau-service-list">
@@ -328,7 +380,7 @@ export default function Srau() {
                 )}
 
                 <div className="srau-fee-note">
-                  <strong>Fee:</strong>{" "}
+                  <strong>Fee Configured:</strong>{" "}
                   {service.id === "tor" ? (
                     (() => {
                       const match = liveTorLevels.find(l => l.name.toLowerCase().includes(torLevel.toLowerCase()));
@@ -339,7 +391,7 @@ export default function Srau() {
                     `₱${calculatedFee.toFixed(2)}`
                   )}
                   {" · "}
-                  <strong>Processing:</strong> 5 working days
+                  <strong>Processing Matrix:</strong> 5 working days
                 </div>
               </section>
 
@@ -354,7 +406,6 @@ export default function Srau() {
                   <UploadBox title="Required document *" note="Upload the document required by the office" file={requiredDocument} onChange={(e) => setRequiredDocument(e.target.files?.[0] || null)} />
                 </div>
               </section>
-
               <section className="hsu-panel">
                 <div className="hsu-panel-heading">
                   <h2>3 · Who will claim the document?</h2>
@@ -397,20 +448,13 @@ export default function Srau() {
                     <Calendar selectedDate={selectedDate} earliestPickup={earliestPickup} onSelectDate={(date) => setSelectedDate(date)} />
                   </div>
 
-                  <div className="hsu-time-column">
-                    <h3>{selectedDateLabel}</h3>
-                    <div className="hsu-time-grid">
-                      {timeSlots.map((slot) => {
-                        const unavailable = slot.left === 0;
-                        return (
-                          <button key={slot.time} type="button" disabled={unavailable} className={selectedTime === slot.time ? "selected" : ""} onClick={() => setSelectedTime(slot.time)}>
-                            {slot.time}
-                            {unavailable ? " · Full" : ` · ${slot.left} left`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <PickupTimeGrid
+                    selectedDate={selectedDate}
+                    selectedTime={selectedTime}
+                    onSelectTime={setSelectedTime}
+                    appointmentsRows={appointmentsRows}
+                    timeSlots={timeSlots}
+                  />
                 </div>
               </section>
 

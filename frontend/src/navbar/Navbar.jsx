@@ -41,15 +41,11 @@ export default function Navbar({ activePage = "", accountType = "student", admin
   // Administrative Navigation View Layer
   if (["srau-admin", "misu-admin", "hsu-admin", "bau-admin", "super-admin"].includes(accountType)) {
     const adminLinks = 
-      accountType === "bau-admin" 
-        ? ["Dashboard", "Appointments", "Slots", "Products", "Reports"]
-        : accountType === "misu-admin" 
-          ? ["Dashboard", "Queue", "Requests", "Records", "Services", "Reports"] 
-          : accountType === "hsu-admin" 
-            ? ["Dashboard", "Queue", "Bookings", "Slots", "Services", "Reports"]
-            : accountType === "super-admin"
-              ? ["Overview", "Offices", "Accounts", "Forecast", "Audit log"]
-              : ["Dashboard", "Queue", "Requests", "Slots", "Services", "Reports"];
+      accountType === "super-admin"
+        ? ["Overview", "Offices", "Accounts", "Forecast", "Audit log"]
+        : accountType === "bau-admin"
+          ? ["Dashboard", "Appointments", "Slots", "Products", "Reports"]
+          : ["Dashboard", "Appointments", "Slots", "Services", "Reports"]; // HSU, MISU, and SRAU now use Services, messed that one a bit oops
             
     return (
       <header className="navbar shared-admin-navbar">
@@ -73,6 +69,7 @@ export default function Navbar({ activePage = "", accountType = "student", admin
       </header>
     );
   }
+
   // Standard Student Navigation View Layer
   return (
     <header className="navbar">

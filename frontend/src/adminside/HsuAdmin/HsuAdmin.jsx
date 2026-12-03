@@ -139,7 +139,15 @@ export default function HsuAdmin() {
   }
   return (
     <div className="misu-shell hsu-shell">
-      <Navbar accountType="hsu-admin" adminSection={section === "Records" ? "Reports" : section} onAdminNavigate={setSection} />
+      <Navbar 
+  accountType="hsu-admin" 
+  adminSection={section === "Bookings" ? "Appointments" : section} 
+  onAdminNavigate={item => { 
+    setSection(item === "Appointments" ? "Bookings" : item); 
+    setNotice(""); 
+    setQuery(""); 
+  }} 
+/>
       <main className="misu-main">
         <header className="misu-heading">
           <div>

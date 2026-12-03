@@ -274,7 +274,15 @@ export default function BauAdmin() {
   }
   return (
     <div className="misu-shell rtu-shell bau-shell">
-      <Navbar accountType="bau-admin" adminSection={section === "Records" ? "Reports" : section} onAdminNavigate={item => { setSection(item); setNotice(""); setQuery(""); }} />
+<Navbar 
+  accountType="bau-admin" 
+  adminSection={section === "Records" ? "Reports" : section} 
+  onAdminNavigate={item => { 
+    setSection(item); 
+    setNotice(""); 
+    setQuery(""); 
+  }} 
+/>
       
       <main className="misu-main">
         <header className="misu-heading">
