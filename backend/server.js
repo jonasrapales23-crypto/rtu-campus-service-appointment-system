@@ -214,10 +214,12 @@ app.get("/api/admin/audit-logs", async (req, res) => {
 app.get("/api/appointments/count", async (req, res) => {
   const { officeCode, date, time } = req.query;
   const targetCode = String(officeCode).toUpperCase().trim();
+  
   let clause = "s.office_id = 3";
   if (targetCode === "MISU") clause = "a.service_id IN (1, 2, 3, 9)";
   else if (targetCode === "SRAU") clause = "a.service_id IN (4, 5, 6, 15)";
-  else if (targetCode === "HSU") clause = "s.office_id = 1";
+  else if (targetCode === "HSU") clause = "(a.department = 'HSU' OR a.service_id IS NULL)";
+  else if (targetCode === "BAU") clause = "a.service_id IN (10, 11, 12, 13, 14)";
 
   try {
     const [rows] = await db.query(
@@ -279,34 +281,47 @@ app.post("/api/appointments", async (req, res) => {
       userId = users[0]?.id || 1;
     }
 
-    let resolvedServiceId = 10; 
+        let resolvedServiceId = 10; 
     const lowercaseTitle = cleanService.toLowerCase();
 
-    if (lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
-      resolvedServiceId = 1; 
+    if (cleanOffice === "HSU" || lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
+      cleanOffice = "HSU";
+      resolvedServiceId = null; // Assigns a unique trailing ID outside MISU's index range
     } else if (lowercaseTitle.includes("receipt")) {
       resolvedServiceId = 1;
-    } else if (lowercaseTitle.includes("grade")) {
+      cleanOffice = "MISU";
+    } else if (lowercaseTitle.includes("grade")) {  
       resolvedServiceId = 2;
+      cleanOffice = "MISU";
     } else if (lowercaseTitle.includes("registration")) {
       resolvedServiceId = 3;
+      cleanOffice = "MISU";
     } else if (lowercaseTitle.includes("student id")) {
       resolvedServiceId = 9;
+      cleanOffice = "MISU";
     } else if (lowercaseTitle.includes("transcript")) {
       resolvedServiceId = 4;
+      cleanOffice = "SRAU";
     } else if (lowercaseTitle.includes("certificate")) {
       resolvedServiceId = 5;
+      cleanOffice = "SRAU";
     } else if (lowercaseTitle.includes("diploma")) {
       resolvedServiceId = 6;
+      cleanOffice = "SRAU";
     } else if (lowercaseTitle.includes("authentication") || lowercaseTitle.includes("ctc")) {
       resolvedServiceId = 15;
+      cleanOffice = "SRAU";
     } else if (lowercaseTitle.includes("uniform")) {
       resolvedServiceId = 11;
+      cleanOffice = "BAU";
     } else if (lowercaseTitle.includes("sablay")) {
       resolvedServiceId = 12;
+      cleanOffice = "BAU";
     } else if (lowercaseTitle.includes("pictorial")) {
       resolvedServiceId = 13;
+      cleanOffice = "BAU";
     }
+
 
     if (lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
       cleanOffice = "HSU"; 
