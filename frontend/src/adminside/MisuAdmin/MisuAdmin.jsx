@@ -1,12 +1,19 @@
-import { useEffect, useState } from "react";
-import { createAppointment, fetchAdminAppointments, updateAdminStatus, fetchOfficeServices, updateServiceFee } from "../../services/appointments.js";
+import { useEffect, useMemo, useState } from "react";
+import { 
+  createAppointment, 
+  fetchAdminAppointments, 
+  updateAdminStatus, 
+  fetchOfficeServices, 
+  updateServiceFee 
+} from "../../services/appointments.js";
 import Navbar from "../../navbar/Navbar.jsx";
 import ConfirmItemReadyModal from "../components/ConfirmItemReadyModal.jsx";
+import CalendarSlotManagement from "../CalendarSlotManagement/CalendarSlotManagement.jsx";
 import VerifyAtCounterModal from "../components/VerifyAtCounterModal.jsx";
+import useDailySlots from "../CalendarSlotManagement/useDailySlots.js";
 import "./MisuAdmin.css";
 
-const sections = ["Dashboard", "Queue", "Requests", "Records", "Services", "Reports"];
-const doneStatuses = ["Served", "Claimed", "Done", "No-show"];
+const closedStatuses = ["Served", "Claimed", "Done", "No-show", "Cancelled"];
 const badgeClass = (s) => String(s || "").toLowerCase().replaceAll(" ", "-");
 
 const defaultServices = Array.of(
@@ -25,43 +32,38 @@ export default function MisuAdmin() {
   const [recordQuery, setRecordQuery] = useState("");
   const [modal, setModal] = useState(null);
   const [notice, setNotice] = useState("");
-  const [checks, setChecks] = useState(false);
-  const [appointmentFilters, setAppointmentFilters] = useState({ date: "All dates", status: "All statuses", service: "All services", type: "All types" });
-  const [queueFilters, setQueueFilters] = useState({ status: "All statuses", service: "All services", type: "All types" });
   const [selectedStudentNumber, setSelectedStudentNumber] = useState("");
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [queueFilters, setQueueFilters] = useState({ service: "All services", status: "All statuses", type: "All types" });
+  const [timeframe, setTimeframe] = useState("Weekly");
   const [draft, setDraft] = useState({ student: "", number: "", program: "BSIT", service: "Registration Form" });
 
-  /* Synchronizes operational logs and handles positional service pricing mappings */
+  const { slots, setSlots, dayStatus } = useDailySlots({ rows, selectedDate, officeName: "MISU" });
+
   function refreshData() {
     fetchAdminAppointments("MISU").then((liveData) => {
       if (liveData && Array.isArray(liveData)) {
         const formatted = liveData.map((r) => ({
           ...r,
-          type: String(r.time || "").toLowerCase() === "walk-in" ? "Walk-in" : "Online request",
+          type: String(r.time || "").toLowerCase().includes("walk-in") ? "Walk-in" : "Online request",
         }));
         setRows(formatted);
       }
     }).catch(() => setRows([]));
 
-   /* Fetch live office service configurations from database lookup rows */
     fetchOfficeServices("MISU").then((dbServices) => {
       if (dbServices && Array.isArray(dbServices) && dbServices.length > 0) {
         setServices((oldServices) =>
           oldServices.map((s, index) => {
             const dbMatch = dbServices.find(
-              (x) =>
-                String(x.service_name || "").toLowerCase().replace(/[^a-z0-9]/g, "") ===
-                String(s.name || "").toLowerCase().replace(/[^a-z0-9]/g, "")
+              (x) => String(x.service_name || "").toLowerCase().replace(/[^a-z0-9]/g, "") ===
+                     String(s.name || "").toLowerCase().replace(/[^a-z0-9]/g, "")
             );
-            
             const fallbackDbRow = dbServices[index] || {};
-            
-            /* Flexible property fallbacks to handle either fee_text or fee database column schemas */
             const dbMatchFee = dbMatch ? (dbMatch.fee_text ?? dbMatch.fee) : undefined;
             const fallbackFee = fallbackDbRow.fee_text ?? fallbackDbRow.fee;
             const liveFee = dbMatchFee ?? (fallbackFee ?? s.fee);
             
-            /* Sanitize the extracted string structure down to pure clean numeric characters */
             const cleanNumericFee = String(liveFee).replace(/[^0-9.]/g, "");
             const parsedFee = parseFloat(cleanNumericFee);
             const standardizedFee = !isNaN(parsedFee) ? parsedFee.toFixed(2) : "0.00";
@@ -79,41 +81,65 @@ export default function MisuAdmin() {
 
   useEffect(() => {
     refreshData();
-  }, []);
-   /* Validates and sanitizes fee change parameters to maintain numerical consistency */
+  }, [selectedDate]);
+  const today = rows.filter(r => r.date === selectedDate);
+  const filtered = useMemo(() => rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.service}`.toLowerCase().includes(query.toLowerCase())), [rows, query]);
+
+  // Dynamic Presentation Demo Filter Range Assignment Engine
+  const reportRows = useMemo(() => {
+    const anchorDate = new Date(`${selectedDate}T00:00:00`);
+    return rows.filter((r) => {
+      const rowDate = new Date(`${r.date}T00:00:00`);
+      if (timeframe === "Daily") {
+        return r.date === selectedDate;
+      }
+      if (timeframe === "Weekly") {
+        const start = new Date(anchorDate);
+        start.setDate(start.getDate() - 6);
+        return rowDate >= start && rowDate <= anchorDate;
+      }
+      if (timeframe === "Monthly") {
+        return rowDate.getMonth() === anchorDate.getMonth() && rowDate.getFullYear() === anchorDate.getFullYear();
+      }
+      if (timeframe === "Yearly") {
+        return rowDate.getFullYear() === anchorDate.getFullYear();
+      }
+      return true;
+    });
+  }, [rows, selectedDate, timeframe]);
+
+  // Case-Insensitive Military to Standard 12-Hour Converter & Analytics Map Engine
+  const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16, 17).map(hour => ({ 
+    hour, 
+    count: reportRows.filter(r => { 
+      const timeStr = String(r.time || "").trim();
+      const m = timeStr.match(/(\d{1,2}):\d{2}\s*(AM|PM)/i); 
+      if (m) {
+        let h = Number(m[1]) % 12; 
+        if (m[2].toUpperCase() === "PM") h += 12; 
+        return h === hour; 
+      }
+      return Number(timeStr.split(":")[0]) === hour;
+    }).length 
+  }));
+  const maxHour = Math.max(1, ...hours.map(h => h.count));
+
   function handleFeeChange(index, value) {
     let cleanVal = value.replace(/[^0-9.]/g, "");
     const parts = cleanVal.split(".");
-    if (parts.length > 2) {
-      cleanVal = `${parts[0]}.${parts[1]}`;
-    }
-    setServices((old) =>
-      old.map((s, i) => (i === index ? { ...s, fee: cleanVal } : s))
-    );
+    if (parts.length > 2) cleanVal = `${parts[0]}.${parts[1]}`;
+    setServices((old) => old.map((s, i) => (i === index ? { ...s, fee: cleanVal } : s)));
   }
 
-  /* Automatically rounds input configurations to two decimal places upon input blurring focus loss */
   function handleFeeBlur(index) {
     setServices((old) =>
-      old.map((s, i) => {
-        if (i === index) {
-          const parsed = parseFloat(s.fee);
-          return {
-            ...s,
-            fee: !isNaN(parsed) ? parsed.toFixed(2) : "0.00"
-          };
-        }
-        return s;
-      })
+      old.map((s, i) => i === index ? { ...s, fee: !isNaN(parseFloat(s.fee)) ? parseFloat(s.fee).toFixed(2) : "0.00" } : s)
     );
   }
 
-  /* Explicitly triggers network PUT requests to persist all locally edited fees into MySQL */
   async function handleSaveAllFees() {
-    setIsSaving(true);
-    setNotice("");
+    setIsSaving(true); setNotice("");
     try {
-      /* Sequentially update each modified record entity via REST endpoints */
       for (let i = 0; i < services.length; i++) {
         const item = services[i];
         const targetId = item.id || (i + 1);
@@ -121,54 +147,62 @@ export default function MisuAdmin() {
       }
       setNotice("Service configurations synchronized successfully. Data is now live across the platform.");
       refreshData();
-    } catch (err) {
-      setNotice("Data synchronization failure detected: " + err.message);
-    } finally {
-      setIsSaving(false);
-    }
+    } catch (err) { setNotice("Data sync failure: " + err.message); }
+    finally { setIsSaving(false); }
   }
 
-  /* Handles state processing modifications */
   async function update(id, status) {
     const target = rows.find((r) => r.id === id);
     if (target?.dbId) {
       await updateAdminStatus(target.dbId, status, "MISU Admin");
     }
-    setRows((old) => old.map((r) => (r.id === id ? { ...r, status } : r)));
     setNotice(`${id} updated to ${status}.`);
     setModal(null);
-    setChecks(false);
     refreshData();
   }
 
-  /* Stores counter walk-ins straight inside the relational tables */
   async function addWalkin(e) {
     e.preventDefault();
-    if (!draft.student.trim()) {
-      setNotice("Enter the student's name first.");
+    const cleanStudentNumber = draft.number.trim();
+    const cleanStudentName = draft.student.trim();
+
+    if (!cleanStudentName || !cleanStudentNumber) {
+      setNotice("Enter both the student name and student number parameters first.");
       return;
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
-
     try {
+      setNotice("Verifying identity parameters against database registries...");
+      const verifyRes = await fetch(`http://localhost:5000/api/superadmin/validate-student/${cleanStudentNumber}`);
+      const verifyData = await verifyRes.json();
+
+      if (!verifyData.valid) {
+        setNotice(`Verification Error: ${verifyData.error}`);
+        return;
+      }
+
+      setNotice("Committing walk-in registration to core database tables...");
       await createAppointment({
         officeCode: "MISU",
         service: draft.service || "Registration Form",
-        date: todayStr,
+        date: selectedDate,
         time: "Walk-in",
-        student: { name: draft.student.trim(), program: draft.program },
+        student_id_number: cleanStudentNumber,
+        studentNumber: cleanStudentNumber,
+        name: verifyData.name,
+        profileName: verifyData.name,
+        studentName: verifyData.name,
+        student: { name: verifyData.name, program: draft.program, number: cleanStudentNumber },
         feeText: "0.00",
+        type: "Walk-in"
       });
 
       setDraft({ student: "", number: "", program: "BSIT", service: "Registration Form" });
       setModal(null);
-      setSection("Queue");
-      setNotice("Walk-in added to the queue and saved to database.");
+      setSection("Appointments");
+      setNotice(`Walk-in confirmed successfully for ${verifyData.name}.`);
       refreshData();
-    } catch (err) {
-      setNotice("Failed to save walk-in: " + err.message);
-    }
+    } catch (err) { setNotice("Failed to save walk-in: " + err.message); }
   }
 
   function action(r) {
@@ -190,8 +224,8 @@ export default function MisuAdmin() {
     setRecordQuery(r.number && r.number !== "Not provided" ? r.number : r.student);
     setSelectedStudentNumber(r.number && r.number !== "Not provided" ? r.number : r.student);
     setSection("Records");
+    setQuery("");
   }
-
   function table(list, withAction = false) {
     return (
       <div className="misu-table-wrap">
@@ -226,12 +260,7 @@ export default function MisuAdmin() {
                 </td>
                 {withAction && (
                   <td className="misu-row-actions">
-                    {section === "Requests" && (
-                      <button className="misu-btn small outline" type="button" onClick={() => setModal({ type: "details", row: r })}>
-                        Details
-                      </button>
-                    )}
-                    {!doneStatuses.includes(r.status) && (
+                    {!closedStatuses.includes(r.status) && (
                       <button className="misu-btn small" type="button" onClick={() => action(r)}>
                         {r.status === "Waiting" ? "Mark served" : r.status === "Submitted" ? "Start" : r.status === "Processing" ? "Mark ready" : r.status === "Ready for pickup" ? "Verify" : "—"}
                       </button>
@@ -242,359 +271,254 @@ export default function MisuAdmin() {
             ))}
           </tbody>
         </table>
+        {!list.length && <p className="bau-empty">No appointments match these filters.</p>}
       </div>
     );
   }
 
-  const latestDate = rows.map(r => r.date).sort().at(-1) || "2026-11-25";
-  const weekStartDate = new Date(`${latestDate}T00:00:00`);
-  weekStartDate.setDate(weekStartDate.getDate() - 6);
-  const weekStart = weekStartDate.toISOString().slice(0, 10);
-  const weekRows = rows.filter(r => r.date >= weekStart && r.date <= latestDate);
-  const today = rows.filter(r => r.date === latestDate);
-  const active = today.filter(r => !doneStatuses.includes(r.status));
-  const pending = rows.filter(r => ["Submitted", "Processing"].includes(r.status));
-  const hourList = Array.of(8, 9, 10, 11, 13, 14, 15, 16);
-  const hourCounts = hourList.map(h => ({
-    hour: h,
-    count: weekRows.filter(r => {
-      const m = r.time.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-      if (!m) return false;
-      let n = Number(m[1]) % 12;
-      if (m[3].toUpperCase() === "PM") n += 12;
-      return n === h;
-    }).length
-  }));
-  const maxHourCount = Math.max(1, ...hourCounts.map(x => x.count));
-  const filtered = rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.service}`.toLowerCase().includes(query.toLowerCase()));
   return (
     <div className="misu-shell">
-<Navbar 
-  accountType="misu-admin" 
-  adminSection={section === "Queue" || section === "Requests" ? "Appointments" : section} 
-  onAdminNavigate={item => { 
-    setSection(item === "Appointments" ? "Queue" : item); 
-    setNotice(""); 
-    setQuery(""); 
-  }} 
-/>
+      <Navbar 
+        accountType="misu-admin" 
+        adminSection={section === "Records" ? "Reports" : section} 
+        onAdminNavigate={item => { 
+          setSection(item); 
+          setNotice(""); 
+          setQuery(""); 
+        }} 
+      />
       
       <main className="misu-main">
         <div className="misu-heading">
           <div>
             <p className="misu-eyebrow">OFFICE ADMIN · MISU</p>
-            <h1>MISU · {section}</h1>
-            <p className="muted">Management Information Unit</p>
+            <h1>MISU · {section === "Appointments" ? "Active Appointments" : section}</h1>
+            <p className="muted">Management Information Systems Unit</p>
           </div>
-          {section === "Queue" && (
-            <div className="misu-heading-actions">
-              <button className="misu-btn outline" type="button" onClick={() => setSection("All appointments")}>All appointments</button>
-              <button className="misu-btn" type="button" onClick={() => setModal({ type: "walkin" })}>+ Add walk-in</button>
-            </div>
-          )}
-          {section === "All appointments" && (
-            <button className="misu-btn outline" type="button" onClick={() => setSection("Queue")}>← Back to Queue</button>
-          )}
-          {section === "Requests" && (
-            <button className="misu-btn outline" type="button" onClick={() => setSection("Counter verification")}>Verify at counter</button>
-          )}
-          {section === "Counter verification" && (
-            <button className="misu-btn outline" type="button" onClick={() => setSection("Requests")}>← Back to Requests</button>
-          )}
+          <label className="bau-date">Working date<input type="date" value={selectedDate} onChange={e => e.target.value && setSelectedDate(e.target.value)} /></label>
         </div>
 
         {notice && (
-          <div className="misu-notice">
-            {notice}
-            <button type="button" onClick={() => setNotice("")}>×</button>
+          <div className="misu-notice" role="status">
+            <span>{notice}</span>
+            <button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button>
           </div>
         )}
 
         {section === "Dashboard" && (
           <>
             <div className="misu-stats">
-              <button type="button" onClick={() => setSection("Queue")}>
-                <strong>{today.length}</strong>
-                <span>Appointments today</span>
+              <button type="button" onClick={() => setSection("Appointments")}>
+                <strong>{rows.filter(r => r.date === selectedDate && !closedStatuses.includes(r.status)).length}</strong>
+                <span>Active today · View list ↗</span>
               </button>
               <button className="green" type="button" onClick={() => setSection("Reports")}>
-                <strong>{rows.filter((r) => ["Served", "Claimed", "Done"].includes(r.status)).length}</strong>
-                <span>Done / served</span>
+                <strong>{today.filter((r) => ["Served", "Claimed", "Done"].includes(r.status)).length}</strong>
+                <span>Served today · View reports ↗</span>
               </button>
               <button className="red" type="button" onClick={() => setSection("Reports")}>
-                <strong>{rows.filter((r) => r.status === "No-show").length}</strong>
-                <span>No-show</span>
+                <strong>{today.filter((r) => r.status === "No-show").length}</strong>
+                <span>No-shows · Review records ↗</span>
               </button>
             </div>
             <div className="misu-columns">
               <section className="misu-panel">
                 <h2>Needs attention</h2>
-                <button className="misu-attention" type="button" onClick={() => setSection("Queue")}>
-                  <b>{active.filter((r) => r.status === "Waiting").length} students waiting at the window</b>
-                  <span>Served in order of arrival · View queue →</span>
+                <button className="misu-attention" type="button" onClick={() => setSection("Appointments")}>
+                  <b>{today.filter((r) => r.type === "Online request" && !closedStatuses.includes(r.status)).length} online requests today</b>
+                  <span>Review active appointment dashboard rails</span>
                 </button>
-                <button className="misu-attention" type="button" onClick={() => setSection("Requests")}>
-                  <b>{pending.length} online requests to process</b>
-                  <span>Registration form and grade slip · View requests →</span>
-                </button>
-                <button className="misu-attention" type="button" onClick={() => setSection("Reports")}>
-                  <b>{rows.filter((r) => r.status === "No-show").length} no-shows in records</b>
-                  <span>Review historical records →</span>
+                <button className="misu-attention" type="button" onClick={() => setSection("Appointments")}>
+                  <b>{today.filter((r) => r.type === "Walk-in" && !closedStatuses.includes(r.status)).length} window walk-ins waiting</b>
+                  <span>Added by staff counters</span>
                 </button>
               </section>
               <section className="misu-panel">
-                <h2>Today by service</h2>
-                {services.map((s) => (
-                  <div className="misu-service-row" key={s.name}>
-                    <span>{s.name}</span>
-                    <b>{today.filter((r) => r.service === s.name && doneStatuses.includes(r.status)).length} served</b>
-                    <span>{today.filter((r) => r.service === s.name && r.status === "Waiting").length} waiting</span>
-                  </div>
-                ))}
+                <h2>Today's bookings by time</h2>
+                <div className="misu-table-wrap">
+                  <table className="misu-table">
+                    <thead>
+                      <tr>
+                        <th>Time Slot</th>
+                        <th>Booked Appointments</th>
+                        <th>Available Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {slots.map(s => (
+                        <tr key={s.time}>
+                          <td>{s.time}</td>
+                          <td><strong>{s.booked}</strong> students</td>
+                          <td>
+                            {s.closed ? (
+                              <span className="misu-badge status-badge cancelled" style={{ backgroundColor: "#6b7280" }}>Closed</span>
+                            ) : s.left === 0 ? (
+                              <span className="misu-badge status-badge no-show" style={{ backgroundColor: "#ef4444" }}>Full</span>
+                            ) : (
+                              <span className="misu-badge status-badge approved" style={{ backgroundColor: "#10b981" }}>{s.left} left</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             </div>
+            <section className="misu-panel">
+              <div className="bau-section-head">
+                <h2>Today's active dashboard queue</h2>
+                <button className="misu-btn" type="button" onClick={() => setModal({ type: "walkin" })}>+</button>
+              </div>
+              {table(rows.filter(r => r.date === selectedDate && !closedStatuses.includes(r.status)), true)}
+            </section>
           </>
         )}
-
-        {section === "Queue" && (
+        {section === "Appointments" && (
           <>
             <div className="misu-toolbar misu-filters">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search control number or student" />
-              <select aria-label="Filter queue by service" value={queueFilters.service} onChange={(e) => setQueueFilters({ ...queueFilters, service: e.target.value })}>
-                <option>All services</option>
-                {services.map((v) => (
-                  <option key={v.id || v.name}>{v.name}</option>
-                ))}
-              </select>
-              <select aria-label="Filter queue by status" value={queueFilters.status} onChange={(e) => setQueueFilters({ ...queueFilters, status: e.target.value })}>
-                <option>All statuses</option>
-                {[...new Set(rows.map((r) => r.status))].sort().map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-              <select aria-label="Filter queue by type" value={queueFilters.type} onChange={(e) => setQueueFilters({ ...queueFilters, type: e.target.value })}>
-                <option>All types</option>
-                <option>Walk-in</option>
-                <option>Online request</option>
-              </select>
-              <span className="muted">Walk-ins are served in arrival order.</span>
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search control number, student or student number" />
+              <select value={queueFilters.service} onChange={e => setQueueFilters({ ...queueFilters, service: e.target.value })}><option>All services</option>{services.map(s => <option key={s.name}>{s.name}</option>)}</select>
             </div>
-            {table(filtered.filter((r) => r.date === latestDate && (queueFilters.service === "All services" || r.service === queueFilters.service) && (queueFilters.status === "All statuses" || r.status === queueFilters.status) && (queueFilters.type === "All types" || r.type === queueFilters.type)), true)}
-          </>
-        )}
-
-        {section === "All appointments" && (
-          <>
-            <div className="misu-toolbar misu-filters">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Control number or student" />
-              <select value={appointmentFilters.date} onChange={(e) => setAppointmentFilters({ ...appointmentFilters, date: e.target.value })}>
-                <option>All dates</option>
-                {[...new Set(rows.map((r) => r.date))].sort().map((d) => (
-                  <option key={d}>{d}</option>
-                ))}
-              </select>
-              <select value={appointmentFilters.status} onChange={(e) => setAppointmentFilters({ ...appointmentFilters, status: e.target.value })}>
-                <option>All statuses</option>
-                {[...new Set(rows.map((r) => r.status))].sort().map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-              <select value={appointmentFilters.service} onChange={(e) => setAppointmentFilters({ ...appointmentFilters, service: e.target.value })}>
-                <option>All services</option>
-                {services.map((v) => (
-                  <option key={v.id || v.name}>{v.name}</option>
-                ))}
-              </select>
-              <select value={appointmentFilters.type} onChange={(e) => setAppointmentFilters({ ...appointmentFilters, type: e.target.value })}>
-                <option>All types</option>
-                <option>Walk-in</option>
-                <option>Online request</option>
-              </select>
-            </div>
-            {table(filtered.filter((r) => (appointmentFilters.date === "All dates" || r.date === appointmentFilters.date) && (appointmentFilters.status === "All statuses" || r.status === appointmentFilters.status) && (appointmentFilters.service === "All services" || r.service === appointmentFilters.service) && (appointmentFilters.type === "All types" || r.type === appointmentFilters.type)), false)}
-          </>
-        )}
-
-        {section === "Requests" && (
-          <>
-            <div className="misu-toolbar">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search requests" />
-              <span className="muted">Only prepared items can be verified at pickup.</span>
-            </div>
-            {table(filtered.filter((r) => r.type === "Online request"), true)}
-          </>
-        )}
-{section === "Counter verification" && (
-          <>
-            <div className="misu-toolbar">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Control number or student name" />
-              <span className="muted">A control number does not replace ID verification.</span>
-            </div>
-            {table(filtered.filter((r) => r.status === "Ready for pickup"), false)}
-            {filtered.filter((r) => r.status === "Ready for pickup").map((r) => (
-              <section className="misu-panel" key={`verify-${r.id}`}>
-                <h2>{r.service} <span className={`misu-badge ${badgeClass(r.status)}`}>{r.status}</span></h2>
-                <p>{r.type} · Pickup: {r.date} · Receiver: {r.receiver || r.student}</p>
-                <button className="misu-btn" type="button" onClick={() => setModal({ type: "verify", row: r })}>Verify receiver and complete</button>
-              </section>
-            ))}
+            <p className="muted">Finalized appointments automatically move straight into the Reports archive list.</p>
+            {table(filtered.filter(r => !closedStatuses.includes(r.status) && (queueFilters.service === "All services" || String(r.service).toLowerCase().trim() === queueFilters.service.toLowerCase().trim())), true)}
           </>
         )}
 
         {section === "Records" && (
           <>
-            <div className="misu-toolbar">
-              <input value={recordQuery} onChange={(e) => { setRecordQuery(e.target.value); setSelectedStudentNumber(""); }} placeholder="Search student name or number" />
-            </div>
-            {[...new Map(rows.filter((r) => `${r.student} ${r.number}`.toLowerCase().includes(recordQuery.toLowerCase())).map((r) => [`${r.number}-${r.student}`, r])).values()].map((r) => {
-              const history = rows.filter((x) => x.number === r.number && x.student === r.student).sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+            <section className="misu-panel bau-records-back"><button type="button" className="misu-btn outline" onClick={() => setSection("Reports")}>← Back to reports</button></section>
+            <div className="misu-toolbar"><input value={recordQuery} onChange={e => { setRecordQuery(e.target.value); setSelectedStudentNumber(""); }} placeholder="Search student name or student number" /></div>
+            {[...new Map(rows.filter(r => `${r.student} ${r.number}`.toLowerCase().includes(recordQuery.toLowerCase())).map(r => [`${r.number}-${r.student}`, r])).values()].map(r => {
+              const key = r.number || r.student;
+              const history = rows.filter(x => x.number === r.number && x.student === r.student).sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
               return (
                 <section className="misu-panel misu-record" key={`${r.number}-${r.student}`}>
-                  <button className="misu-record-title" type="button" onClick={() => setSelectedStudentNumber(selectedStudentNumber === r.number ? "" : r.number)}>
-                    <span>
-                      <h2>{r.student}</h2>
-                      <p>{r.number} · {r.program} · Enrolled</p>
-                    </span>
-                    <span>{selectedStudentNumber === r.number ? "Hide history ↑" : "View transaction history ↓"}</span>
+                  <button type="button" className="misu-record-title" onClick={() => setSelectedStudentNumber(selectedStudentNumber === r.number ? "" : r.number)}>
+                    <span><h2>{r.student}</h2><p>{r.number} · {r.program}</p></span>
                   </button>
                   {(selectedStudentNumber === r.number || recordQuery.trim()) && (
-                    <>
-                      <h3>Transactions at MISU</h3>
-                      <div className="misu-table-wrap">
-                        <table className="misu-table">
-                          <thead>
-                            <tr>
-                              <th>Date</th>
-                              <th>Service</th>
-                              <th>Type</th>
-                              <th>Control no.</th>
-                              <th>Status</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {history.map((x) => (
-                              <tr key={x.id}>
-                                <td>{x.date}</td>
-                                <td>{x.service}</td>
-                                <td>{x.type}</td>
-                                <td>{x.id}</td>
-                                <td><span className={`misu-badge ${badgeClass(x.status)}`}>{x.status}</span></td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
+                    <div className="misu-table-wrap">
+                      <table className="misu-table">
+                        <thead><tr><th>Date</th><th>Service</th><th>Control no.</th><th>Status</th></tr></thead>
+                        <tbody>
+                          {history.map(x => <tr key={x.id}><td>{x.date}</td><td>{x.service}</td><td>{x.id}</td><td><span className={`misu-badge ${badgeClass(x.status)}`}>{x.status}</span></td></tr>)}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </section>
               );
             })}
-            {!rows.some((r) => `${r.student} ${r.number}`.toLowerCase().includes(recordQuery.toLowerCase())) && (
-              <section className="misu-panel">
-                <p>No student records match that search.</p>
-              </section>
-            )}
           </>
         )}
+
+        {section === "Slots" && <CalendarSlotManagement officeName="MISU" slots={slots} setSlots={setSlots} selectedDate={selectedDate} setSelectedDate={setSelectedDate} getDayStatus={dayStatus} onNotice={setNotice} />}
 
         {section === "Services" && (
           <section className="misu-panel">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
               <h2 style={{ margin: 0 }}>Services and fees</h2>
-              <button 
-                className="misu-btn" 
-                type="button" 
-                disabled={isSaving}
-                onClick={handleSaveAllFees}
-                style={{ background: "#2442c5", padding: "8px 16px" }}
-              >
-                {isSaving ? "Synchronizing..." : "Save Changes"}
-              </button>
+              <button className="misu-btn" type="button" disabled={isSaving} onClick={handleSaveAllFees} style={{ background: "#2442c5", padding: "8px 16px" }}>{isSaving ? "Synchronizing..." : "Save Changes"}</button>
             </div>
-
             <div className="misu-table-wrap">
               <table className="misu-table">
-                <thead>
-                  <tr>
-                    <th>Service</th>
-                    <th>Available</th>
-                    <th>Fee</th>
-                    <th>Processing</th>
-                  </tr>
-                </thead>
+                <thead><tr><th>Document Service</th><th>Available</th><th>Fee Config</th><th>Processing Time</th></tr></thead>
                 <tbody>
                   {services.map((s, i) => (
                     <tr key={s.name}>
                       <td><b>{s.name}</b></td>
-                      <td>
-                        <button 
-                          type="button"
-                          className={`misu-toggle ${s.available ? "on" : ""}`} 
-                          onClick={() => setServices(old => old.map((x, j) => i === j ? { ...x, available: !x.available } : x))}
-                        >
-                          {s.available ? "On" : "Off"}
-                        </button>
-                      </td>
+                      <td><button type="button" className={`misu-toggle ${s.available ? "on" : ""}`} onClick={() => setServices(old => old.map((x, j) => i === j ? { ...x, available: !x.available } : x))}>{s.available ? "On" : "Off"}</button></td>
                       <td>
                         <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                           <span style={{ fontWeight: "bold", color: "#14213d", fontSize: "14px" }}>₱</span>
-                          <input 
-                            className="misu-inline" 
-                            type="text"
-                            placeholder="0.00"
-                            value={s.fee} 
-                            style={{ width: "90px", textAlign: "right" }}
-                            onChange={(e) => handleFeeChange(i, e.target.value)}
-                            onBlur={() => handleFeeBlur(i)}
-                          />
+                          <input className="misu-inline" type="text" placeholder="0.00" value={s.fee} style={{ width: "90px", textAlign: "right" }} onChange={(e) => handleFeeChange(i, e.target.value)} onBlur={() => handleFeeBlur(i)} />
                         </div>
                       </td>
-                      <td>
-                        <input 
-                          className="misu-inline" 
-                          value={s.processing} 
-                          onChange={(e) => setServices(old => old.map((x, j) => i === j ? { ...x, processing: e.target.value } : x))}
-                        />
-                      </td>
+                      <td><input className="misu-inline" value={s.processing || ""} onChange={e => setServices(old => old.map((x, j) => i === j ? { ...x, processing: e.target.value } : x))} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="muted" style={{ marginTop: "15px" }}>Booking: as students arrive · Capacity: 60+ per day · No-show: removed from active queue but retained in historical reports · Slots managed by staff at the window · Verification: name only. Fees and processing times can be updated by office staff. Office-wide rules are set by the Super Admin.</p>
           </section>
         )}
-          {section === "Reports" && (
+        {section === "Reports" && (
           <>
-            <div className="misu-stats">
-              <div><strong>{weekRows.length}</strong><span>Appointments this week</span></div>
-              <div className="green"><strong>{weekRows.filter((r) => ["Served", "Claimed", "Done"].includes(r.status)).length}</strong><span>Completed</span></div>
-              <div className="red"><strong>{weekRows.filter((r) => r.status === "No-show").length}</strong><span>No-shows</span></div>
+            <section className="misu-panel bau-records-access">
+              <div>
+                <h2>Student records</h2>
+                <p className="muted">Search students and review historical data logs metrics.</p>
+              </div>
+              <button type="button" className="misu-btn" onClick={() => { setSection("Records"); setRecordQuery(""); setSelectedStudentNumber(""); }}>
+                Open student records
+              </button>
+            </section>
+
+            <div className="misu-toolbar bau-report-filter-bar" style={{ marginBottom: "20px", background: "#e8ecf5", padding: "12px", borderRadius: "8px", display: "flex", alignItems: "center", gap: "10px" }}>
+              <span style={{ fontSize: "14px", fontWeight: "700", color: "#102b57" }}>Report Timeframe Filter:</span>
+              <div className="bau-timeframe-options" style={{ display: "flex", gap: "6px" }}>
+                {["Daily", "Weekly", "Monthly", "Yearly"].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`misu-btn small ${timeframe === mode ? "" : "outline"}`}
+                    style={timeframe === mode ? { background: "#2442c5", color: "#fff" } : { background: "#fff" }}
+                    onClick={() => setTimeframe(mode)}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+              <span style={{ marginLeft: "auto", fontSize: "12px", color: "#52617a" }}>
+                Active Range: <strong>{timeframe} Data Metrics</strong>
+              </span>
             </div>
+
+            <div className="misu-stats">
+              <div><strong>{reportRows.length}</strong><span>Appointments ({timeframe})</span></div>
+              <div className="green"><strong>{reportRows.filter(r => ["Claimed", "Served", "Done", "claimed"].includes(r.status)).length}</strong><span>Completed</span></div>
+              <div className="red"><strong>{reportRows.filter(r => r.status === "No-show" || r.status === "no-show").length}</strong><span>No-shows</span></div>
+            </div>
+
             <div className="misu-columns">
               <section className="misu-panel">
                 <h2>Busiest hours</h2>
-                {hourCounts.map(({ hour, count }) => (
+                {hours.map(({ hour, count }) => (
                   <div className="misu-bar-row" key={hour}>
-                    <span>{hour > 12 ? hour - 12 : hour}:00 {hour >= 12 ? "PM" : "AM"} <small>({count})</small></span>
-                    <div><i style={{ width: `${(count / maxHourCount) * 100}%` }} /></div>
+                    <span>{hour === 12 ? "12:00 PM" : hour > 12 ? `${hour - 12}:00 PM` : `${hour}:00 AM`} slots <small>({count})</small></span>
+                    <div><i style={{ width: `${maxHour > 0 ? (count / maxHour) * 100 : 0}%` }} /></div>
                   </div>
                 ))}
               </section>
+
               <section className="misu-panel">
                 <h2>Most requested services</h2>
-                {services.map((s) => (
-                  <div className="misu-service-row" key={s.id || s.name}>
-                    <span>{s.name}</span>
-                    <b>{weekRows.filter((r) => r.service === s.name).length} requests</b>
-                  </div>
-                ))}
-                <button className="misu-btn" type="button" onClick={() => { const csv = "Control no.,Student,Student number,Service,Date,Type,Status\n" + rows.map((r) => [r.id, r.student, r.number, r.service, r.date, r.type, r.status].map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); const a = document.createElement('a'); a.href = url; a.download = 'misu-records.csv'; a.click(); URL.revokeObjectURL(url); }}>Export CSV</button>
+                {services.map(s => {
+                  const matchingVisitsCount = reportRows.filter(r => {
+                    const isValidTransaction = ["Claimed", "Served", "Done", "claimed"].includes(r.status);
+                    if (!isValidTransaction) return false;
+
+                    const rawTargetName = String(r.service || "").toLowerCase().trim();
+                    const currentCategoryName = String(s.name || "").toLowerCase().trim();
+                    return rawTargetName.includes(currentCategoryName) || currentCategoryName.includes(rawTargetName);
+                  }).length;
+
+                  return (
+                    <div className="misu-product-row" key={s.name}>
+                      <span>{s.name}</span>
+                      <b>{matchingVisitsCount} visits</b>
+                    </div>
+                  );
+                })}
+                <button type="button" className="misu-btn" onClick={() => { const csv = "Control no.,Student,Student number,Service,Date,Type,Status\n" + reportRows.map((r) => [r.id, r.student, r.number, r.service, r.date, r.type, r.status].map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); const a = document.createElement('a'); a.href = url; a.download = `misu-${timeframe.toLowerCase()}-report.csv`; a.click(); URL.revokeObjectURL(url); }} style={{ marginTop: "15px" }}>Export CSV Report</button>
               </section>
             </div>
+
             <section className="misu-panel">
-              <h2>All transactions</h2>
-              {table(filtered, false)}
+              <h2>All Appointments Master History Archive</h2>
+              <div className="misu-toolbar"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search report by student or control number" /></div>
+              {table(reportRows.filter(r => `${r.id} ${r.student} ${r.number} ${r.service}`.toLowerCase().includes(query.toLowerCase())), false)}
             </section>
           </>
         )}
@@ -609,8 +533,29 @@ export default function MisuAdmin() {
                 <h2>Add Counter Walk-In</h2>
                 <p className="muted">No online request ticket is created. The student is added directly to today's database query.</p>
                 <form onSubmit={addWalkin} className="misu-form">
+                  <label>
+                    Student number
+                    <input 
+                      required 
+                      value={draft.number} 
+                      placeholder="e.g. 2024-100400"
+                      onChange={e => setDraft({ ...draft, number: e.target.value })} 
+                      onBlur={async () => {
+                        if (!draft.number.trim()) return;
+                        try {
+                          const res = await fetch(`http://localhost:5000/api/superadmin/validate-student/${draft.number.trim()}`);
+                          const data = await res.json();
+                          if (data.valid) {
+                            setDraft(prev => ({ ...prev, student: data.name }));
+                            setNotice(`Verified student profile match: ${data.name}`);
+                          } else {
+                            setNotice("Warning: Student ID not found in database registry.");
+                          }
+                        } catch (err) { console.error(err); }
+                      }}
+                    />
+                  </label>
                   <label>Student name<input required value={draft.student} onChange={(e) => setDraft({ ...draft, student: e.target.value })} /></label>
-                  <label>Student number (optional)<input value={draft.number} onChange={(e) => setDraft({ ...draft, number: e.target.value })} /></label>
                   <label>Program<select value={draft.program} onChange={(e) => setDraft({ ...draft, program: e.target.value })}><option>BSIT</option><option>BSCS</option><option>BSBA</option><option>BSED</option></select></label>
                   <label>Service<select value={draft.service} onChange={(e) => setDraft({ ...draft, service: e.target.value })}>{services.map((s) => <option key={s.id || s.name} value={s.name}>{s.name}</option>)}</select></label>
                   <button className="misu-btn" type="submit">Save walk-in</button>
@@ -625,10 +570,8 @@ export default function MisuAdmin() {
                   <div>📄 <b>Valid ID</b><span>Accepted at submission</span></div>
                   <div>📄 <b>Required document</b><span>Accepted at submission</span></div>
                 </div>
-                <p className="muted" style={{ marginTop: "10px" }}>Staff must verify the receiver's ID at pickup window counter lines.</p>
-                <div className="misu-modal-actions">
+                <div className="misu-modal-actions" style={{ marginTop: "20px" }}>
                   <button className="misu-btn outline" type="button" onClick={() => setModal(null)}>Back</button>
-                  {modal.row.status === "Processing" && <button className="misu-btn" type="button" onClick={() => setModal({ type: "ready", row: modal.row })}>Mark ready for pickup</button>}
                 </div>
               </>
             ) : null}
@@ -641,7 +584,7 @@ export default function MisuAdmin() {
       )}
       
       {modal?.type === "verify" && (
-        <VerifyAtCounterModal item={modal.row} fields={[{ label: "Name", value: modal.row.receiver || modal.row.student }]} officeLabel="MISU · Management Information Unit" onClose={() => setModal(null)} onComplete={(status) => update(modal.row.id, status)} />
+        <VerifyAtCounterModal item={modal.row} fields={[{ label: "Name", value: modal.row.receiver || modal.row.student }]} officeLabel="MISU · Management Information Unit" onClose={() => setModal(null)} onComplete={(status) => update(modal.row.id, status === "Served" ? "Claimed" : "No-show")} />
       )}
     </div>
   );

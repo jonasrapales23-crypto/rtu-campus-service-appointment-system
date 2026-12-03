@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Navbar from "../../navbar/Navbar.jsx";
 import { createAppointment } from "../../services/appointments.js";
 import "../../styles/Login.css";
@@ -33,15 +33,6 @@ const services = [
   },
 ];
 
-const timeSlots = [];
-for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
-  const hour = Math.floor(minutes / 60);
-  const minute = minutes % 60;
-  const period = hour >= 12 ? "PM" : "AM";
-  const displayHour = hour % 12 || 12;
-  timeSlots.push(`${displayHour}:${String(minute).padStart(2, "0")} ${period}`);
-}
-
 function formatDate(date) {
   return date.toLocaleDateString("en-US", {
     weekday: "long", month: "long", day: "numeric", year: "numeric",
@@ -54,7 +45,6 @@ function getDateKey(date) {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
-
 function Calendar({ selectedDate, onSelectDate }) {
   const [visibleMonth, setVisibleMonth] = useState(
     new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
@@ -92,6 +82,53 @@ function Calendar({ selectedDate, onSelectDate }) {
     </div>
   );
 }
+
+function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointmentsRows, timeSlots }) {
+  const selectedDateKey = getDateKey(selectedDate);
+  const selectedDateLabel = formatDate(selectedDate);
+
+  return (
+    <div className="hsu-time-column">
+      <h3>{selectedDateLabel}</h3>
+      <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
+        {timeSlots.map((slot) => {
+          const currentSlotTimeLabel = slot.time;
+          
+          const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => 
+            r.date === selectedDateKey &&
+            String(r.time || r.time_slot || "").trim().toUpperCase().replace(/\s+/g, " ") === currentSlotTimeLabel.trim().toUpperCase().replace(/\s+/g, " ") &&
+            !["Cancelled", "cancelled"].includes(r.status)
+          ).length : 0;
+
+          const balanceRemaining = Math.max(0, slot.capacity - activeBookingsCount);
+          const isClosedFlag = slot.closed === 1 || slot.closed === true;
+          const isFull = balanceRemaining === 0 || isClosedFlag;
+
+          return (
+            <button 
+              key={currentSlotTimeLabel} 
+              type="button" 
+              disabled={isFull} 
+              className={`${selectedTime === currentSlotTimeLabel ? "selected" : ""} ${isFull ? "slot-full-disabled" : ""}`} 
+              onClick={() => onSelectTime(currentSlotTimeLabel)}
+              style={isFull ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}
+            >
+              {currentSlotTimeLabel}
+              {isClosedFlag ? (
+                <span style={{ color: "#6b7280", fontSize: "11px" }}> · Closed</span>
+              ) : isFull ? (
+                <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
+              ) : (
+                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} left</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {!selectedTime && <p className="hsu-selection-hint">Please select an appointment time.</p>}
+    </div>
+  );
+}
 export default function Misu() {
   const [step, setStep] = useState("services");
   const [selectedService, setSelectedService] = useState(null);
@@ -104,6 +141,9 @@ export default function Misu() {
   const [form, setForm] = useState({ requestType: "first-time" });
   const [uploadedFile, setUploadedFile] = useState(null);
   const [ticketNumber, setTicketNumber] = useState("");
+
+  const [appointmentsRows, setAppointmentsRows] = useState([]);
+  const [timeSlots, setTimeSlots] = useState([]);
 
   const selectedDateLabel = useMemo(() => formatDate(selectedDate), [selectedDate]);
 
@@ -123,6 +163,20 @@ export default function Misu() {
       ? form.requestType === "replacement" ? "Replacement ID" : "First-time ID"
       : "";
 
+  useEffect(() => {
+    fetch("http://localhost:5000/api/admin/appointments/MISU")
+      .then((res) => res.json())
+      .then((data) => { if (Array.isArray(data)) setAppointmentsRows(data); })
+      .catch((err) => console.error("Dynamic student slot tracker error:", err));
+  }, [selectedDate]);
+
+  useEffect(() => {
+    fetch("http://localhost:5000/api/slots/MISU")
+      .then((res) => res.json())
+      .then((data) => { if (Array.isArray(data)) setTimeSlots(data); })
+      .catch((err) => console.error("Database slots load crash:", err));
+  }, []);
+
   function chooseService(service) {
     setSelectedService(service);
     setSelectedTime("");
@@ -130,6 +184,11 @@ export default function Misu() {
     setForm({ requestType: "first-time" });
     setStep("booking");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function updateForm(e) {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   }
 
   async function confirmAppointment(event) {
@@ -153,7 +212,7 @@ export default function Misu() {
       return;
     }
 
-    try {
+     try {
       const activeServiceString = selectedService.title;
 
       const appointment = await createAppointment({
@@ -170,12 +229,11 @@ export default function Misu() {
         feeText: "No fee"
       });
 
-      setTicketNumber(appointment.controlNumber || `MISU-${Math.floor(100000 + Math.random() * 900000)}`);
-      setStep("ticket");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.location.href = `/ticket?id=${encodeURIComponent(appointment.id)}&service=${encodeURIComponent(activeServiceString)}&price=No%20fee`;
     } catch (err) {
       alert("Server Write Exception: " + err.message);
-    }
+
+    }      
   }
 
   function startOver() {
@@ -289,16 +347,14 @@ export default function Misu() {
                   <div className="hsu-calendar-column">
                     <Calendar selectedDate={selectedDate} onSelectDate={(date) => { setSelectedDate(date); setSelectedTime(""); }} />
                   </div>
-                  <div className="hsu-time-column">
-                    <h3>{selectedDateLabel}</h3>
-                    <div className="hsu-time-grid">
-                      {timeSlots.map((time) => (
-                        <button type="button" key={time} className={selectedTime === time ? "selected" : ""} onClick={() => setSelectedTime(time)}>
-                          {time}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  
+                  <PickupTimeGrid
+                    selectedDate={selectedDate}
+                    selectedTime={selectedTime}
+                    onSelectTime={setSelectedTime}
+                    appointmentsRows={appointmentsRows}
+                    timeSlots={timeSlots}
+                  />
                 </div>
               </section>
 
@@ -308,7 +364,6 @@ export default function Misu() {
             </form>
           </>
         )}
-
         {step === "ticket" && selectedService && (
           <section className="hsu-ticket-page">
             <h1>Your ticket</h1>
