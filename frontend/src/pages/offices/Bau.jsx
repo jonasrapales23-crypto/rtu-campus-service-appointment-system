@@ -103,15 +103,6 @@ const schoolUniformItems = {
 
 const peUniformItems = { "T-Shirt": peShirt, Pants: pePants };
 
-const timeSlots = [];
-for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
-  const hour = Math.floor(minutes / 60);
-  const minute = minutes % 60;
-  const period = hour >= 12 ? "PM" : "AM";
-  const displayHour = hour % 12 || 12;
-  timeSlots.push(`${displayHour}:${String(minute).padStart(2, "0")} ${period}`);
-}
-
 function formatDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -153,7 +144,7 @@ function ClothingCard({ title, product, selectedSize, onSelectSize, optional }) 
   );
 }
 
-function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime }) {
+function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime, appointmentsRows, timeSlots }) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const [visibleMonth, setVisibleMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -177,7 +168,7 @@ function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime
     <section className="hsu-panel hsu-schedule-panel bau-pickup-section">
       <div className="hsu-panel-heading">
         <h2>2 · Pick a date and time</h2>
-        <p>Select an available pickup date and time.</p>
+        <p>Select an available pickup date and time grouped in 30-minute intervals.</p>
       </div>
       <div className="hsu-schedule-content">
         <div className="hsu-calendar-column">
@@ -208,12 +199,38 @@ function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime
         </div>
         <div className="hsu-time-column">
           <h3>{selectedDateLabel}</h3>
-          <div className="hsu-time-grid">
-            {timeSlots.map((time) => (
-              <button type="button" key={time} disabled={!selectedDate} className={selectedTime === time ? "selected" : ""} onClick={() => onSelectTime(time)}>
-                {time}
-              </button>
-            ))}
+          <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
+            {timeSlots.map((slot) => {
+              const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => 
+                r.date === selectedDate &&
+                String(r.time || r.time_slot || "").toLowerCase().trim() === String(slot.time).toLowerCase().trim() &&
+                !["Cancelled", "cancelled"].includes(r.status)
+              ).length : 0;
+
+              const balanceRemaining = Math.max(0, slot.capacity - activeBookingsCount);
+              const isClosed = slot.closed === 1 || slot.closed === true;
+              const isFull = balanceRemaining === 0 || isClosed;
+
+              return (
+                <button 
+                  type="button" 
+                  key={slot.time} 
+                  disabled={!selectedDate || isFull} 
+                  className={`${selectedTime === slot.time ? "selected" : ""} ${isFull ? "slot-full-disabled" : ""}`} 
+                  onClick={() => onSelectTime(slot.time)}
+                  style={isFull ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}
+                >
+                  {slot.time}
+                  {isClosed ? (
+                    <span style={{ color: "#6b7280", fontSize: "11px" }}> · Closed</span>
+                  ) : isFull ? (
+                    <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
+                  ) : (
+                    <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} left</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
           {!selectedTime && <p className="hsu-selection-hint">Please select an appointment time.</p>}
         </div>
@@ -221,7 +238,6 @@ function PickupCalendar({ selectedDate, selectedTime, onSelectDate, onSelectTime
     </section>
   );
 }
-
 export default function Bau() {
   const [category, setCategory] = useState("");
   const [selectedBook, setSelectedBook] = useState("");
@@ -234,6 +250,11 @@ export default function Bau() {
   const [message, setMessage] = useState("");
   const [liveBooks, setLiveBooks] = useState([]);
   const [liveUniformPrices, setLiveUniformPrices] = useState([]);
+  const [appointmentsRows, setAppointmentsRows] = useState([]);
+  
+  // Dynamic Table Target State Hook
+  const [timeSlots, setTimeSlots] = useState([]);
+
   useEffect(() => {
     fetch("http://localhost:5000/api/admin/services/10/sub-services")
       .then((res) => res.json())
@@ -274,6 +295,21 @@ export default function Bau() {
         .catch((err) => console.error("Failed to load live uniform prices:", err));
     }
   }, [category]);
+
+  useEffect(() => {
+    fetch("http://localhost:5000/api/admin/appointments/BAU")
+      .then((res) => res.json())
+      .then((data) => { if (Array.isArray(data)) setAppointmentsRows(data); })
+      .catch((err) => console.error("Dynamic student slot tracker error:", err));
+  }, [selectedDate]);
+
+  // Synchronizes full operational 8 AM - 5 PM slot matrices directly from database tables
+  useEffect(() => {
+    fetch("http://localhost:5000/api/slots/BAU")
+      .then((res) => res.json())
+      .then((data) => { if (Array.isArray(data)) setTimeSlots(data); })
+      .catch((err) => console.error("Database slots load crash:", err));
+  }, []);
 
   const selectedBookDetails = liveBooks.find((book) => book.code === selectedBook);
 
@@ -406,6 +442,12 @@ export default function Bau() {
       setMessage("Failed to log entry: " + err.message);
     }
   }
+  const selectedDateLabel = selectedDate
+    ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-US", {
+        weekday: "long", month: "long", day: "numeric", year: "numeric",
+      })
+    : "Select a date";
+
   return (
     <div className="site-shell">
       <Navbar />
@@ -456,6 +498,7 @@ export default function Bau() {
             </div>
           </section>
         )}
+
         {category === "Books" && (
           <>
             <section className="bau-panel">
@@ -503,10 +546,11 @@ export default function Bau() {
               selectedTime={selectedTime}
               onSelectDate={setSelectedDate}
               onSelectTime={setSelectedTime}
+              appointmentsRows={appointmentsRows}
+              timeSlots={timeSlots}
             />
           </>
         )}
-
         {category === "Uniform" && (
           <>
             <section className="bau-panel">
@@ -599,6 +643,8 @@ export default function Bau() {
                 selectedTime={selectedTime}
                 onSelectDate={setSelectedDate}
                 onSelectTime={setSelectedTime}
+                appointmentsRows={appointmentsRows}
+                timeSlots={timeSlots}
               />
             )}
           </>
@@ -606,7 +652,7 @@ export default function Bau() {
 
         {category === "Graduation Picture" && (
           <section className="bau-panel bau-info-panel">
-            <div className="bau-large-icon" aria-hidden="true">📸</div>
+            <div className="bau-large-icon" aria-hidden="true" style={{ fontSize: "32px" }}>[Pictorial]</div>
             <h2>Graduation Picture</h2>
             <p>View information about the graduation pictorial service offered through BAU.</p>
           </section>
@@ -614,7 +660,7 @@ export default function Bau() {
 
         {category === "Sablay" && (
           <section className="bau-panel bau-info-panel">
-            <div className="bau-large-icon" aria-hidden="true">🎓</div>
+            <div className="bau-large-icon" aria-hidden="true" style={{ fontSize: "32px" }}>[Graduation]</div>
             <h2>Sablay</h2>
             <p>View information about Sablay offered through BAU.</p>
           </section>

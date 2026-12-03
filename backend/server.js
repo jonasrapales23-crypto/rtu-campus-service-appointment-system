@@ -228,11 +228,29 @@ app.get("/api/appointments/count", async (req, res) => {
 
 // 7. MULTI-OFFICE CREATE BOOKING LOGIC: Resolves service names to keys and slots sequence
 app.post("/api/appointments", async (req, res) => {
-   const { controlNumber, officeCode, service, date, time, student, feeText, receiverName } = req.body;
+  const { controlNumber, officeCode, service, date, time, student, feeText, receiverName } = req.body;
   try {
     await db.query("START TRANSACTION");
-    const studentProgram = String(student?.studentNumber || student?.program || req.body.studentProgram || "BSIT").trim();
-    const studentName = String(student?.name || req.body.studentName || req.body.fullName || "Student User").trim();
+
+    // Resolves explicit top-level variables first before sliding down to session fallbacks
+    const studentProgram = String(
+      req.body.studentNumber || 
+      req.body.student_id_number || 
+      student?.studentNumber || 
+      student?.program || 
+      req.body.studentProgram || 
+      "2024-100400"
+    ).trim();
+
+    const studentName = String(
+      req.body.profileName || 
+      req.body.studentName || 
+      req.body.name || 
+      student?.name || 
+      req.body.fullName || 
+      "Student User"
+    ).trim();
+
     const studentEmail = student?.email || req.body.studentEmail || null;
 
     let cleanOffice = officeCode || req.body.officeCode || req.body.department || "GENERAL";
@@ -255,12 +273,11 @@ app.post("/api/appointments", async (req, res) => {
       userId = users[0]?.id || 1;
     }
 
-         let resolvedServiceId = 10; // Default fallback
+    let resolvedServiceId = 10; 
     const lowercaseTitle = cleanService.toLowerCase();
 
-    // Map healthcare strings to an existing service ID under office_id = 1
     if (lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
-      resolvedServiceId = 1; // Uses valid service ID 1 from your SQL dump to clear foreign key checks
+      resolvedServiceId = 1; 
     } else if (lowercaseTitle.includes("receipt")) {
       resolvedServiceId = 1;
     } else if (lowercaseTitle.includes("grade")) {
@@ -285,9 +302,8 @@ app.post("/api/appointments", async (req, res) => {
       resolvedServiceId = 13;
     }
 
-    // Force officeCode mapping rules independently of ID overrides
     if (lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
-      cleanOffice = "HSU"; // Enforces the H format prefix string on student tickets
+      cleanOffice = "HSU"; 
     } else if ([1, 2, 3, 9].includes(resolvedServiceId)) {
       cleanOffice = "MISU";
     } else if ([4, 5, 6, 15].includes(resolvedServiceId)) {
@@ -296,17 +312,11 @@ app.post("/api/appointments", async (req, res) => {
       cleanOffice = "BAU";
     }
 
-
-    if ([1, 2, 3, 9].includes(resolvedServiceId)) cleanOffice = "MISU";
-    else if ([4, 5, 6, 15].includes(resolvedServiceId)) cleanOffice = "SRAU";
-    else if ([10, 11, 12, 13, 14].includes(resolvedServiceId)) cleanOffice = "BAU";
-
     const [officeCheck] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [cleanOffice]);
     if (officeCheck && officeCheck.length > 0 && officeCheck[0].is_open === 0) {
       await db.query("ROLLBACK");
       return res.status(400).json({ error: `Halt: The ${cleanOffice} office is currently closed for administrative operations.` });
     }
-
 
     const [queueCheck] = await db.query(
       "SELECT COUNT(*) as count FROM appointments WHERE service_id = ? AND appointment_date = ?",
@@ -335,6 +345,7 @@ app.post("/api/appointments", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 // 7. ACCOUNT DYNAMIC AUTHENTICATION GATEWAY
 app.post("/auth/login", async (req, res) => {
   const { username, password } = req.body;
@@ -667,4 +678,52 @@ app.get("/api/superadmin/analytics/requested-services", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// UNIVERSAL TIME SLOT ROUTE GROUP
+app.get("/api/slots/:officeCode", async (req, res) => {
+  const { officeCode } = req.params;
+  try {
+    const [rows] = await db.query(
+      "SELECT time_label AS time, capacity, is_closed AS closed FROM time_slots WHERE UPPER(office_code) = UPPER(?)",
+      [officeCode]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put("/api/slots/:officeCode", async (req, res) => {
+  const { officeCode } = req.params;
+  const { time, capacity, closed } = req.body;
+  try {
+    await db.query(
+      "UPDATE time_slots SET capacity = ?, is_closed = ? WHERE UPPER(office_code) = UPPER(?) AND time_label = ?",
+      [parseInt(capacity), closed ? 1 : 0, officeCode, time]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+// ADMINISTRATIVE GATEWAY: REAL-TIME STUDENT ACCESS IDENTITY CHECKER
+app.get("/api/superadmin/validate-student/:studentNumber", async (req, res) => {
+  const { studentNumber } = req.params;
+  try {
+    const [rows] = await db.query(
+      "SELECT name, student_id_number FROM users WHERE student_id_number = ? AND role = 'student' LIMIT 1",
+      [studentNumber.trim()]
+    );
+    
+    if (rows.length > 0) {
+      res.json({ valid: true, name: rows[0].name });
+    } else {
+      res.json({ valid: false, error: "No active student match found in system records." });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
 app.listen(PORT, () => console.log(`Backend Server running on port ${PORT}`));

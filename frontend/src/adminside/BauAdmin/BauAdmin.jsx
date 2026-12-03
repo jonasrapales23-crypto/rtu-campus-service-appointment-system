@@ -23,7 +23,6 @@ const seedServices = [
   { id: 14, name: "Concessionaires", available: true, eligibility: "Set by office", capacity: 0, fee: "0.00" }
 ];
 
-const navSections = ["Dashboard", "Appointments", "Slots", "Products", "Reports"];
 const closedStatuses = ["Cancelled", "Claimed", "No-show", "Served"];
 const badgeClass = (s) => String(s || "").toLowerCase().replaceAll(" ", "-");
 
@@ -49,50 +48,38 @@ export default function BauAdmin() {
   const [notice, setNotice] = useState("");
   const [walkIn, setWalkIn] = useState({ student: "", number: "", program: "BSIT", product: seedServices[0].name });
   const [modal, setModal] = useState(null);
-
-  function refreshData() {
-    fetchAdminAppointments("BAU").then((liveData) => {
-      if (liveData && Array.isArray(liveData)) {
-        setRows([...liveData]);
-      }
-    }).catch(() => setRows([]));
-
-    fetchOfficeServices("BAU").then((dbServices) => {
-      if (dbServices && Array.isArray(dbServices) && dbServices.length > 0) {
-        setProducts((oldProducts) =>
-          oldProducts.map((p, index) => {
-            const dbMatch = dbServices.find(
-              (x) => String(x.service_name || "").toLowerCase().trim() === String(p.name || "").toLowerCase().trim()
-            );
-            const fallbackDbRow = dbServices[index] || {};
-            const resolvedId = dbMatch ? dbMatch.id : (fallbackDbRow.id || (index + 10));
-            const liveFee = dbMatch ? (dbMatch.fee_text ?? dbMatch.fee) : (fallbackDbRow.fee_text ?? fallbackDbRow.fee ?? p.fee);
-            
-            const cleanNumericFee = String(liveFee).replace(/[^0-9.]/g, "");
-            const parsedFee = parseFloat(cleanNumericFee);
-            const standardizedFee = !isNaN(parsedFee) ? parsedFee.toFixed(2) : "0.00";
-
-            return { ...p, id: resolvedId, fee: standardizedFee };
-          })
-        );
-      }
-    }).catch((err) => console.error("Database tracking lookup failure:", err));
-  }
-
-  useEffect(() => {
-    refreshData();
-  }, [selectedDate]);
-  const { slots, setSlots, dayStatus } = useDailySlots({ template: initialSlots, rows, selectedDate });
+  const [timeframe, setTimeframe] = useState("Weekly");
+  const { slots, setSlots, dayStatus } = useDailySlots({ rows, selectedDate, officeName: "BAU" });
   const today = rows.filter(r => r.date === selectedDate);
-  const weekStart = new Date(`${selectedDate}T00:00:00`); 
-  weekStart.setDate(weekStart.getDate() - 6);
-  const weekRows = rows.filter(r => r.date >= weekStart.toISOString().slice(0, 10) && r.date <= selectedDate);
   const filtered = useMemo(() => rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.product || r.service}`.toLowerCase().includes(query.toLowerCase())), [rows, query]);
-  
-  // Safe Analytics Distribution Calculations
-  const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16).map(hour => ({ 
+
+  // Dynamic Presentation Demo Filter Range Assignment Engine
+  const reportRows = useMemo(() => {
+    const anchorDate = new Date(`${selectedDate}T00:00:00`);
+    return rows.filter((r) => {
+      const rowDate = new Date(`${r.date}T00:00:00`);
+      if (timeframe === "Daily") {
+        return r.date === selectedDate;
+      }
+      if (timeframe === "Weekly") {
+        const start = new Date(anchorDate);
+        start.setDate(start.getDate() - 6);
+        return rowDate >= start && rowDate <= anchorDate;
+      }
+      if (timeframe === "Monthly") {
+        return rowDate.getMonth() === anchorDate.getMonth() && rowDate.getFullYear() === anchorDate.getFullYear();
+      }
+      if (timeframe === "Yearly") {
+        return rowDate.getFullYear() === anchorDate.getFullYear();
+      }
+      return true;
+    });
+  }, [rows, selectedDate, timeframe]);
+
+  // Dynamic Busiest Hours Frequency Tracker Layer
+  const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16, 17).map(hour => ({ 
     hour, 
-    count: weekRows.filter(r => { 
+    count: reportRows.filter(r => { 
       const timeStr = String(r.time || r.time_slot || "");
       const m = timeStr.match(/(\d{1,2}):\d{2}\s*(AM|PM)/i); 
       if (m) {
@@ -105,6 +92,32 @@ export default function BauAdmin() {
   }));
   const maxHour = Math.max(1, ...hours.map(h => h.count));
 
+  function refreshData() {
+    fetchAdminAppointments("BAU").then((liveData) => {
+      if (liveData && Array.isArray(liveData)) setRows([...liveData]);
+    }).catch(() => setRows([]));
+
+    fetchOfficeServices("BAU").then((dbServices) => {
+      if (dbServices && Array.isArray(dbServices) && dbServices.length > 0) {
+        setProducts((oldProducts) =>
+          oldProducts.map((p, index) => {
+            const dbMatch = dbServices.find(
+              (x) => String(x.service_name || "").toLowerCase().trim() === String(p.name || "").toLowerCase().trim()
+            );
+            const fallbackDbRow = dbServices[index] || {};
+            const resolvedId = dbMatch ? dbMatch.id : (fallbackDbRow.id || (index + 10));
+            const liveFee = dbMatch ? (dbMatch.fee_text ?? dbMatch.fee) : (fallbackDbRow.fee_text ?? fallbackDbRow.fee ?? p.fee);
+            const cleanNumericFee = String(liveFee).replace(/[^0-9.]/g, "");
+            const standardizedFee = !isNaN(parseFloat(cleanNumericFee)) ? parseFloat(cleanNumericFee).toFixed(2) : "0.00";
+            return { ...p, id: resolvedId, fee: standardizedFee };
+          })
+        );
+      }
+    }).catch((err) => console.error("Database tracking lookup failure:", err));
+  }
+
+  useEffect(() => { refreshData(); }, [selectedDate]);
+
   function handleFeeChange(index, value) {
     let cleanVal = value.replace(/[^0-9.]/g, "");
     const parts = cleanVal.split(".");
@@ -113,9 +126,7 @@ export default function BauAdmin() {
   }
 
   function handleFeeBlur(index) {
-    setProducts((old) =>
-      old.map((p, i) => i === index ? { ...p, fee: !isNaN(parseFloat(p.fee)) ? parseFloat(p.fee).toFixed(2) : "0.00" } : p)
-    );
+    setProducts((old) => old.map((p, i) => i === index ? { ...p, fee: !isNaN(parseFloat(p.fee)) ? parseFloat(p.fee).toFixed(2) : "0.00" } : p));
   }
 
   async function handleSaveAllFees() {
@@ -123,11 +134,9 @@ export default function BauAdmin() {
     try {
       for (let i = 0; i < products.length; i++) {
         const item = products[i];
-        const targetId = item.id || (i + 10);
-        await updateServiceFee(targetId, item.fee, "BAU Admin");
+        await updateServiceFee(item.id || (i + 10), item.fee, "BAU Admin");
       }
-      setNotice("Service configurations synchronized successfully.");
-      refreshData();
+      setNotice("Service configurations synchronized successfully."); refreshData();
     } catch (err) { setNotice("Data sync failure: " + err.message); }
     finally { setIsSaving(false); }
   }
@@ -136,51 +145,82 @@ export default function BauAdmin() {
     if (!targetId) return;
     try {
       await updateAdminStatus(targetId, targetStatus, "BAU Admin");
-      setNotice("Appointment record updated successfully inside the database layers.");
-      setModal(null);
-      refreshData();
-    } catch (err) { console.error(err); setNotice("Failed to update status parameters."); }
+      setNotice("Appointment record updated successfully inside the database layers."); setModal(null); refreshData();
+    } catch (err) { setNotice("Failed to update status parameters."); }
   }
 
   function openStudent(r) {
     setRecordQuery(r.number && r.number !== "Not provided" ? r.number : r.student);
     setExpandedStudent(r.number && r.number !== "Not provided" ? r.number : r.student);
-    setSection("Records");
-    setQuery("");
+    setSection("Records"); setQuery("");
   }
-
-  async function addWalkin(e) {
+      async function addWalkin(e) {
     e.preventDefault();
-    if (!walkIn.student.trim() || !walkIn.number.trim()) {
-      setNotice("Enter the student's name and student number first.");
+    const cleanStudentNumber = walkIn.number.trim();
+    const cleanStudentName = walkIn.student.trim();
+
+    if (!cleanStudentName || !cleanStudentNumber) {
+      setNotice("Enter both the student name and student number parameters first.");
       return;
     }
+
     try {
+      setNotice("Verifying identity parameters against database registries...");
+      
+      const verifyRes = await fetch(`http://localhost:5000/api/superadmin/validate-student/${cleanStudentNumber}`);
+      const verifyData = await verifyRes.json();
+
+      if (!verifyData.valid) {
+        setNotice(`Verification Error: ${verifyData.error}`);
+        return;
+      }
+
+      setNotice("Committing transaction to active appointment rows...");
+      
       await createAppointment({
         officeCode: "BAU",
         service: walkIn.product,
         date: selectedDate,
         time: "Walk-in",
-        student: { name: walkIn.student.trim(), program: walkIn.program },
-        studentName: walkIn.student.trim(),
-        studentProgram: walkIn.number.trim(),
+        
+        // Maps keys to force overwrite the session context variables
+        student_id_number: cleanStudentNumber,
+        studentNumber: cleanStudentNumber,
+        
+        name: verifyData.name,
+        profileName: verifyData.name,
+        studentName: verifyData.name,
+        
+        student: { 
+          name: verifyData.name, 
+          program: walkIn.program,
+          number: cleanStudentNumber 
+        },
         feeText: "0.00",
+        type: "Walk-in"
       });
+
+      // Reset application tracking hooks cleanly
       setWalkIn({ student: "", number: "", program: "BSIT", product: products[0]?.name || "Books" });
       setModal(null);
       setSection("Appointments");
-      setNotice("Walk-in saved to database.");
+      setNotice(`Walk-in confirmed successfully for ${verifyData.name}.`);
       refreshData();
-    } catch (err) { setNotice("Failed to save walk-in: " + err.message); }
+    } catch (err) { 
+      setNotice("Transaction processing error: " + err.message); 
+    }
   }
 
+
+
   function exportCSV() {
-    const csv = ["Control number,Student,Student number,Program,Service,Date,Time,Type,Status", ...rows.map(r => [r.id, r.student, r.number, r.program, r.product || r.service, r.date, r.time, r.type, r.status].map(v => `"${String(v).replaceAll('"', '""')}"`).join(","))].join("\n");
+    const csv = ["Control number,Student,Student number,Program,Service,Date,Time,Type,Status", ...reportRows.map(r => [r.id, r.student, r.number, r.program, r.product || r.service, r.date, r.time, r.type, r.status].map(v => `"${String(v).replaceAll('"', '""')}"`).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");
-    a.href = url; a.download = "bau-report.csv"; a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = `bau-${timeframe.toLowerCase()}-report.csv`; a.click(); URL.revokeObjectURL(url);
     setNotice("Report exported as CSV.");
   }
+
   function table(list, actions = false) {
     return (
       <div className="misu-table-wrap">
@@ -232,7 +272,6 @@ export default function BauAdmin() {
       </div>
     );
   }
-
   return (
     <div className="misu-shell rtu-shell bau-shell">
       <Navbar accountType="bau-admin" adminSection={section === "Records" ? "Reports" : section} onAdminNavigate={item => { setSection(item); setNotice(""); setQuery(""); }} />
@@ -262,23 +301,42 @@ export default function BauAdmin() {
                 <button type="button" className="misu-attention" onClick={() => setSection("Appointments")}><b>{today.filter(r => r.type === "Booked" && !closedStatuses.includes(r.status)).length} online bookings today</b><span>Review active appointment dashboard rails</span></button>
                 <button type="button" className="misu-attention" onClick={() => setSection("Appointments")}><b>{today.filter(r => r.type === "Walk-in" && !closedStatuses.includes(r.status)).length} window walk-ins waiting</b><span>Added by staff counters</span></button>
               </section>
-              <section className="misu-panel">
+                  
+                 <section className="misu-panel">
                 <h2>Today's bookings by time</h2>
                 <div className="misu-table-wrap">
                   <table className="misu-table">
-                    <thead><tr><th>Time</th><th>Booked</th><th>Capacity</th></tr></thead>
+                    <thead>
+                      <tr>
+                        <th>Time Slot</th>
+                        <th>Booked Appointments</th>
+                        <th>Available Balance</th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      {slots.slice(0, 5).map(s => (
-                        <tr key={s.time}>
-                          <td>{s.time}</td>
-                          <td>{s.booked}</td>
-                          <td>{s.closed ? "Closed" : s.capacity}</td>
-                        </tr>
-                      ))}
+                      {/* FIXED: Removed the .slice template clamp to let slots map down fully until 5:00 PM */}
+                      {slots.map(s => {
+                        return (
+                          <tr key={s.time}>
+                            <td>{s.time}</td>
+                            <td><strong>{s.booked}</strong> students</td>
+                            <td>
+                              {s.closed ? (
+                                <span className="misu-badge status-badge cancelled" style={{ backgroundColor: "#6b7280" }}>Closed</span>
+                              ) : s.left === 0 ? (
+                                <span className="misu-badge status-badge no-show" style={{ backgroundColor: "#ef4444" }}>Full</span>
+                              ) : (
+                                <span className="misu-badge status-badge approved" style={{ backgroundColor: "#10b981" }}>{s.left} left</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               </section>
+
             </div>
             <section className="misu-panel">
               <div className="bau-section-head">
@@ -371,13 +429,33 @@ export default function BauAdmin() {
                 Open student records
               </button>
             </section>
-            
-            <div className="misu-stats">
-              <div><strong>{weekRows.length}</strong><span>Appointments this week</span></div>
-              <div className="green"><strong>{weekRows.filter(r => ["Claimed", "Served", "Done"].includes(r.status)).length}</strong><span>Completed</span></div>
-              <div className="red"><strong>{weekRows.filter(r => r.status === "No-show").length}</strong><span>No-shows</span></div>
+
+            <div className="misu-toolbar bau-report-filter-bar" style={{ marginBottom: "20px", background: "#e8ecf5", padding: "12px", borderRadius: "8px", display: "flex", alignItems: "center", gap: "10px" }}>
+              <span style={{ fontSize: "14px", fontWeight: "700", color: "#102b57" }}>Report Timeframe:</span>
+              <div className="bau-timeframe-options" style={{ display: "flex", gap: "6px" }}>
+                {["Daily", "Weekly", "Monthly", "Yearly"].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`misu-btn small ${timeframe === mode ? "" : "outline"}`}
+                    style={timeframe === mode ? { background: "#2442c5", color: "#fff" } : { background: "#fff" }}
+                    onClick={() => setTimeframe(mode)}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+              <span style={{ marginLeft: "auto", fontSize: "12px", color: "#52617a" }}>
+                Filtered Range: <strong>{timeframe} Data Metrics</strong>
+              </span>
             </div>
-            
+
+            <div className="misu-stats">
+              <div><strong>{reportRows.length}</strong><span>Appointments ({timeframe})</span></div>
+              <div className="green"><strong>{reportRows.filter(r => ["Claimed", "Served", "Done", "claimed"].includes(r.status)).length}</strong><span>Completed</span></div>
+              <div className="red"><strong>{reportRows.filter(r => r.status === "No-show" || r.status === "no-show").length}</strong><span>No-shows</span></div>
+            </div>
+
             <div className="misu-columns">
               <section className="misu-panel">
                 <h2>Busiest hours</h2>
@@ -388,11 +466,11 @@ export default function BauAdmin() {
                   </div>
                 ))}
               </section>
-              
+
               <section className="misu-panel">
                 <h2>Most booked products</h2>
                 {products.map(s => {
-                  const matchingVisitsCount = weekRows.filter(r => {
+                  const matchingVisitsCount = reportRows.filter(r => {
                     const rawTargetName = String(r.product || r.service || r.sub_service_text || "").toLowerCase().trim();
                     const currentCategoryName = String(s.name || "").toLowerCase().trim();
                     return rawTargetName.includes(currentCategoryName) || currentCategoryName.includes(rawTargetName);
@@ -405,14 +483,14 @@ export default function BauAdmin() {
                     </div>
                   );
                 })}
-                <button type="button" className="misu-btn" onClick={exportCSV}>Export CSV</button>
+                <button type="button" className="misu-btn" onClick={exportCSV} style={{ marginTop: "15px" }}>Export CSV Report</button>
               </section>
             </div>
-            
+
             <section className="misu-panel">
               <h2>All Appointments Master History Archive</h2>
               <div className="misu-toolbar"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search report by student or control number" /></div>
-              {table(filtered, false)}
+              {table(reportRows.filter(r => `${r.id} ${r.student} ${r.number} ${r.product || r.service}`.toLowerCase().includes(query.toLowerCase())), false)}
             </section>
           </>
         )}
@@ -425,15 +503,38 @@ export default function BauAdmin() {
             <h2>Add counter walk-in student</h2>
             <form className="misu-form" onSubmit={addWalkin}>
               <label>Student name<input required value={walkIn.student} onChange={e => setWalkIn({ ...walkIn, student: e.target.value })} /></label>
-              <label>Student number<input required value={walkIn.number} onChange={e => setWalkIn({ ...walkIn, number: e.target.value })} /></label>
+              <label>
+  Student number
+  <input 
+    required 
+    value={walkIn.number} 
+    placeholder="e.g. 2024-100400"
+    onChange={e => setWalkIn({ ...walkIn, number: e.target.value })} 
+    onBlur={async () => {
+      if (!walkIn.number.trim()) return;
+      try {
+        const res = await fetch(`http://localhost:5000/api/superadmin/validate-student/${walkIn.number.trim()}`);
+        const data = await res.json();
+        if (data.valid) {
+          // Dynamically binds name inside row view matching database records
+          setWalkIn(prev => ({ ...prev, student: data.name }));
+          setNotice(`Verified student profile match: ${data.name}`);
+        } else {
+          setNotice("Warning: Student ID not found in database registry.");
+        }
+      } catch (err) { console.error(err); }
+    }}
+  />
+</label>
+
               <label>Program<select value={walkIn.program} onChange={e => setWalkIn({ ...walkIn, program: e.target.value })}><option>BSIT</option><option>BSCS</option><option>BSBA</option></select></label>
               <label>Service<select value={walkIn.product} onChange={e => setWalkIn({ ...walkIn, product: e.target.value })}>{products.filter(s => s.available).map(s => <option key={s.name}>{s.name}</option>)}</select></label>
-              <button className="misu-btn">Save walk-in</button>
+              <button className="misu-btn" type="submit">Save walk-in</button>
             </form>
           </section>
         </div>
       )}
-      
+
       {modal?.type === "verify" && (
         <VerifyAtCounterModal 
           item={modal.row} 

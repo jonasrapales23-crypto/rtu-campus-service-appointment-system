@@ -28,21 +28,33 @@ export default function Navbar({ activePage = "", accountType = "student", admin
     window.location.href = "/login";
   }
 
+  function handleLogoClick(event) {
+    // Intercepts link to handle internal state transitions rather than blank page reloads
+    event.preventDefault();
+    if (["srau-admin", "misu-admin", "hsu-admin", "bau-admin"].includes(accountType)) {
+      onAdminNavigate?.("Dashboard");
+    } else {
+      window.location.href = isLoginPage ? "/login" : "/home";
+    }
+  }
+
   // Administrative Navigation View Layer
-  if (["srau-admin", "misu-admin", "hsu-admin", "bau-admin"].includes(accountType)) {
+  if (["srau-admin", "misu-admin", "hsu-admin", "bau-admin", "super-admin"].includes(accountType)) {
     const adminLinks = 
       accountType === "bau-admin" 
         ? ["Dashboard", "Appointments", "Slots", "Products", "Reports"]
         : accountType === "misu-admin" 
           ? ["Dashboard", "Queue", "Requests", "Records", "Services", "Reports"] 
           : accountType === "hsu-admin" 
-            ? ["Dashboard", "Queue", "Bookings", "Slots", "Services", "Reports"] 
-            : ["Dashboard", "Queue", "Requests", "Slots", "Services", "Reports"];
+            ? ["Dashboard", "Queue", "Bookings", "Slots", "Services", "Reports"]
+            : accountType === "super-admin"
+              ? ["Overview", "Offices", "Accounts", "Forecast", "Audit log"]
+              : ["Dashboard", "Queue", "Requests", "Slots", "Services", "Reports"];
             
     return (
       <header className="navbar shared-admin-navbar">
         <img className="navbar-logo" src="/rtu-logo.png" alt="Rizal Technological University logo" />
-        <a className="brand" href="/home">
+        <a className="brand" href="/home" onClick={handleLogoClick}>
           <span className="brand-name">RTU-CCSAS</span>
         </a>
         <nav className="nav-links admin-nav-links">
@@ -61,12 +73,11 @@ export default function Navbar({ activePage = "", accountType = "student", admin
       </header>
     );
   }
-
   // Standard Student Navigation View Layer
   return (
     <header className="navbar">
       <img className="navbar-logo" src="/rtu-logo.png" alt="Rizal Technological University logo" />
-      <a className="brand" href={isLoginPage ? "/login" : "/home"}>
+      <a className="brand" href={isLoginPage ? "/login" : "/home"} onClick={handleLogoClick}>
         <span className="brand-name">RTU-CCSAS</span>
       </a>
       <form className="service-search" onSubmit={handleSearch}>
