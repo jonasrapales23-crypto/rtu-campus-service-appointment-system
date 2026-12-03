@@ -100,10 +100,16 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   const { officeCode } = req.params;
   const targetCode = String(officeCode).toUpperCase().trim();
 
-   let relationalRangeClause = "s.office_id = 3"; 
-  if (targetCode === "MISU") relationalRangeClause = "a.service_id IN (1, 2, 3, 9)";
-  else if (targetCode === "SRAU") relationalRangeClause = "a.service_id IN (4, 5, 6, 15)";
-  else if (targetCode === "HSU") relationalRangeClause = "a.department = 'HSU' OR s.office_id = 1";
+  let relationalRangeClause = "a.department = " + db.escape(targetCode); 
+  if (targetCode === "MISU") {
+    relationalRangeClause = "(a.department = 'MISU' OR a.service_id IN (1, 2, 3, 9))";
+  } else if (targetCode === "SRAU") {
+    relationalRangeClause = "(a.department = 'SRAU' OR a.service_id IN (4, 5, 6, 15))";
+  } else if (targetCode === "HSU") {
+    relationalRangeClause = "(a.department = 'HSU' OR (a.service_id NOT IN (1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15) AND s.office_id = 1))";
+  } else if (targetCode === "BAU") {
+    relationalRangeClause = "(a.department = 'BAU' OR a.service_id IN (10, 11, 12, 13, 14))";
+  }
 
   try {
     const [appointments] = await db.query(`
@@ -118,6 +124,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
         a.service_id,
         a.controlNumber,
         IFNULL(a.sub_service_text, s.service_name) AS product,
+        IFNULL(a.sub_service_text, s.service_name) AS service,
         COALESCE(sub.fee_amount, s.fee_text) AS fee,
         u.name AS student,
         u.student_id_number AS number,
@@ -143,7 +150,6 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
 app.put("/api/admin/appointments/:id/status", async (req, res) => {
   const { id } = req.params;
   const checkText = String(req.body.status).toLowerCase().trim();
