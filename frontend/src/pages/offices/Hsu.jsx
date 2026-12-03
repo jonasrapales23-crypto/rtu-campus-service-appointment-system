@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Navbar from "../../navbar/Navbar.jsx";
 import { createAppointment } from "../../services/appointments.js";
 import "../../styles/Login.css";
@@ -6,93 +6,42 @@ import "../../styles/hsu.css";
 import { Stethoscope, HeartPulse, BadgeCheck } from "lucide-react";
 
 const services = [
-  {
-    id: "freshmen",
-    category: "MEDICAL SERVICES",
-    title: "Medical Assessment for Freshmen",
-    duration: 10,
-    description: "Medical assessment for incoming freshmen students.",
-    icon: <Stethoscope size={20} strokeWidth={1.8} />,
-  },
-  {
-    id: "internship",
-    category: "MEDICAL SERVICES",
-    title: "Medical Assessment for Internship (COE/Practice Teaching)",
-    duration: 2,
-    description: "Medical assessment required for internship or practice teaching.",
-    icon: <HeartPulse size={20} strokeWidth={1.8} />,
-  },
-  {
-    id: "dental",
-    category: "DENTAL SERVICES",
-    title: "Dental Examination for Freshmen",
-    duration: 5,
-    description: "Dental examination for incoming freshmen students.",
-    icon: <BadgeCheck size={20} strokeWidth={1.8} />,
-  },
+  { id: "freshmen", category: "MEDICAL SERVICES", title: "Medical Assessment for Freshmen", duration: 10, description: "Medical assessment for incoming freshmen students.", icon: <Stethoscope size={20} strokeWidth={1.8} /> },
+  { id: "internship", category: "MEDICAL SERVICES", title: "Medical Assessment for Internship (COE/Practice Teaching)", duration: 2, description: "Medical assessment required for internship or practice teaching.", icon: <HeartPulse size={20} strokeWidth={1.8} /> },
+  { id: "dental", category: "DENTAL SERVICES", title: "Dental Examination for Freshmen", duration: 5, description: "Dental examination for incoming freshmen students.", icon: <BadgeCheck size={20} strokeWidth={1.8} /> }
 ];
 
-const timeSlots = [];
-for (let minutes = 8 * 60; minutes <= 16 * 60 + 55; minutes += 5) {
-  const hour = Math.floor(minutes / 60);
-  const minute = minutes % 60;
-  const period = hour >= 12 ? "PM" : "AM";
-  const displayHour = hour % 12 || 12;
-  timeSlots.push(`${displayHour}:${String(minute).padStart(2, "0")} ${period}`);
-}
-
 function formatDate(date) {
-  return date.toLocaleDateString("en-US", {
-    weekday: "long", month: "long", day: "numeric", year: "numeric",
-  });
+  return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
 function getDateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function Calendar({ selectedDate, onSelectDate }) {
-  const [visibleMonth, setVisibleMonth] = useState(
-    () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
-  );
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const year = visibleMonth.getFullYear();
-  const month = visibleMonth.getMonth();
-  const firstDay = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const days = [
-    ...Array(firstDay).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
-  ];
-
-  function changeMonth(amount) {
-    setVisibleMonth(new Date(year, month + amount, 1));
-  }
+  const [visibleMonth, setVisibleMonth] = useState(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const year = visibleMonth.getFullYear(); const month = visibleMonth.getMonth();
+  const firstDay = new Date(year, month, 1).getDay(); const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const days = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
 
   return (
     <div className="hsu-calendar">
       <div className="hsu-calendar-header">
-        <button type="button" onClick={() => changeMonth(-1)} disabled={year === today.getFullYear() && month === today.getMonth()}>‹</button>
+        <button type="button" onClick={() => setVisibleMonth(new Date(year, month - 1, 1))} disabled={year === today.getFullYear() && month === today.getMonth()}>‹</button>
         <h3>{visibleMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h3>
-        <button type="button" onClick={() => changeMonth(1)}>›</button>
+        <button type="button" onClick={() => setVisibleMonth(new Date(year, month + 1, 1))}>›</button>
       </div>
       <div className="hsu-weekdays">
-        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
+        {["S", "M", "T", "W", "T", "F", "S"].map((day, i) => <span key={`weekday-${day}-${i}`}>{day}</span>)}
       </div>
       <div className="hsu-calendar-days">
-        {days.map((day, index) => {
-          if (!day) return <span key={`empty-${index}`} />;
-          const date = new Date(year, month, day);
-          const disabled = date < today;
-          const selected = getDateKey(date) === getDateKey(selectedDate);
+        {days.map((day, i) => {
+          if (day === null) return <span key={`empty-cell-${i}`} />;
+          const date = new Date(year, month, day); const disabled = date < today;
           return (
-            <button key={day} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>
+            <button key={`active-day-${day}`} type="button" disabled={disabled} className={getDateKey(date) === getDateKey(selectedDate) ? "selected" : ""} onClick={() => onSelectDate(date)}>
               {day}
             </button>
           );
@@ -101,111 +50,84 @@ function Calendar({ selectedDate, onSelectDate }) {
     </div>
   );
 }
+
+function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointmentsRows, timeSlots }) {
+  const selectedDateKey = getDateKey(selectedDate);
+  return (
+    <div className="hsu-time-column">
+      <h3>{formatDate(selectedDate)}</h3>
+      <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
+        {timeSlots.map((slot) => {
+          const lbl = slot.time;
+          const booked = appointmentsRows ? appointmentsRows.filter(r => 
+            r.date === selectedDateKey && String(r.time || "").trim().toUpperCase().replace(/\s+/g, " ") === lbl.trim().toUpperCase().replace(/\s+/g, " ") && !["Cancelled", "cancelled"].includes(r.status)
+          ).length : 0;
+          const remaining = Math.max(0, slot.capacity - booked); const closed = slot.closed === 1 || slot.closed === true; const full = remaining === 0 || closed;
+          return (
+            <button key={`time-slot-${lbl}`} type="button" disabled={full} className={`${selectedTime === lbl ? "selected" : ""} ${full ? "slot-full-disabled" : ""}`} onClick={() => onSelectTime(lbl)} style={full ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}>
+              {lbl} {closed ? <span> · Closed</span> : full ? <span style={{ color: "#dc2626", fontWeight: "700" }}> · Full</span> : <span style={{ color: "#059669" }}> · {remaining} left</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 export default function Hsu() {
-  const [step, setStep] = useState("services");
+  const [step, setStep] = useState("services"); 
   const [selectedService, setSelectedService] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    return date;
-  });
-  const [selectedTime, setSelectedTime] = useState("");
-  const [ticketNumber, setTicketNumber] = useState("");
-
-  const [form, setForm] = useState({
-    phone: "",
-    email: "",
-    comments: "",
-    lastName: "",
-    firstName: "",
-    course: "",
-  });
-
+  const [selectedDate, setSelectedDate] = useState(() => { const d = new Date(); d.setHours(0,0,0,0); return d; });
+  const [selectedTime, setSelectedTime] = useState(""); 
+  const [appointmentsRows, setAppointmentsRows] = useState([]); 
+  const [timeSlots, setTimeSlots] = useState([]);
+  const [form, setForm] = useState({ phone: "", email: "", comments: "", lastName: "", firstName: "", course: "" });
   const selectedDateLabel = useMemo(() => formatDate(selectedDate), [selectedDate]);
 
-  function chooseService(service) {
-    setSelectedService(service);
-    setSelectedTime("");
-    setStep("booking");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  useEffect(() => {
+    fetch("http://localhost:5000/api/admin/appointments/HSU")
+      .then(res => res.json())
+      .then(data => { if (Array.isArray(data)) setAppointmentsRows(data); });
+    fetch("http://localhost:5000/api/slots/HSU")
+      .then(res => res.json())
+      .then(data => { if (Array.isArray(data)) setTimeSlots(data); });
+  }, [selectedDate]);
+
+  function chooseService(s) { 
+    setSelectedService(s); 
+    setSelectedTime(""); 
+    setStep("booking"); 
+    window.scrollTo({ top: 0, behavior: "smooth" }); 
+  }
+  
+  function updateForm(e) { 
+    setForm(prev => ({ ...prev, [e.target.name]: e.target.value })); 
   }
 
-  function updateForm(event) {
-    const { name, value } = event.target;
-    setForm((previous) => ({ ...previous, [name]: value }));
-  }
-
-  async function confirmAppointment(event) {
-    event.preventDefault();
-
-    const activeStudentNumber = localStorage.getItem("studentNumber") || "";
-    const activeProfileName = localStorage.getItem("profileName") || "";
-
-    if (!activeStudentNumber || !activeProfileName) {
-      alert("Please log into your student account freshly before requesting a booking slot.");
-      return;
-    }
-
-    const requiredFields = [form.phone, form.email, form.lastName, form.firstName, form.course];
-    if (requiredFields.some((field) => !field.trim())) {
-      alert("Please complete all required fields.");
-      return;
-    }
-
-    if (!selectedTime) {
-      alert("Please select an appointment time.");
-      return;
-    }
-
+  async function confirmAppointment(e) {
+    e.preventDefault(); 
+    const activeNo = localStorage.getItem("studentNumber") || ""; 
+    const activeName = localStorage.getItem("profileName") || "";
+    if (!activeNo || !activeName) { alert("Please log in fresh."); return; }
+    if (!selectedTime) { alert("Please select a time slot."); return; }
     try {
-      const serviceTitle = selectedService.title;
-      const formattedDateString = getDateKey(selectedDate);
-
-      const appointment = await createAppointment({
-        officeCode: "HSU",
-        service: serviceTitle,
-        date: formattedDateString,
-        time: selectedTime,
-        studentNumber: activeStudentNumber,
-        profileName: activeProfileName,
-        student: {
-          name: activeProfileName,
-          program: activeStudentNumber
-        },
-        feeText: "No payment required"
+      const app = await createAppointment({
+        officeCode: "HSU", service: selectedService.title, date: getDateKey(selectedDate), time: selectedTime,
+        studentNumber: activeNo, profileName: activeName, student: { name: activeName, program: activeNo }, feeText: "No payment required"
       });
-
-      setTicketNumber(appointment.controlNumber || `HSU-${Math.floor(100000 + Math.random() * 900000)}`);
-      setStep("ticket");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (err) {
-      alert("Server Write Exception: " + err.message);
-    }
+      window.location.href = `/ticket?id=${encodeURIComponent(app.id)}&service=${encodeURIComponent(selectedService.title)}&price=0.00`;
+    } catch (err) { alert(err.message); }
   }
 
-  function startOver() {
-    setStep("services");
-    setSelectedService(null);
-    setSelectedTime("");
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    setSelectedDate(today);
-    setTicketNumber("");
-    setForm({ phone: "", email: "", comments: "", lastName: "", firstName: "", course: "" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
   return (
     <div className="site-shell">
       <Navbar />
 
       <main className="hsu-main">
-        {step !== "ticket" && (
-          <header className="hsu-page-heading">
-            <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
-            <h1>Health Services Unit (HSU)</h1>
-            <p>Schedule your medical and dental appointments through the Health Services Unit.</p>
-          </header>
-        )}
+        <header className="hsu-page-heading">
+          <p className="hsu-eyebrow">RTU CAMPUS SERVICES</p>
+          <h1>Health Services Unit (HSU)</h1>
+          <p>Schedule your medical and dental appointments through the Health Services Unit.</p>
+        </header>
 
         {step === "services" && (
           <>
@@ -293,52 +215,28 @@ export default function Hsu() {
               <section className="hsu-panel hsu-schedule-panel">
                 <div className="hsu-panel-heading">
                   <h2>2 · Pick a date and time</h2>
-                  <p>{selectedService.title} · {selectedService.duration} mins · Free</p>
+                  <p>{selectedService.title} · Free</p>
                   <p>Select an available appointment date and time.</p>
                 </div>
 
                 <div className="hsu-schedule-content">
-                  <div className="hsu-calendar-column"><Calendar selectedDate={selectedDate} onSelectDate={handleDateSelect => { setSelectedDate(date); setSelectedTime(""); }} /></div>
-                  <div className="hsu-time-column">
-                    <h3>{selectedDateLabel}</h3>
-                    <div className="hsu-time-grid">
-                      {timeSlots
-                        .filter((time) => selectedService.duration !== 10 || (time !== "4:50 PM" && time !== "4:55 PM"))
-                        .map((time) => (
-                          <button key={time} type="button" className={selectedTime === time ? "selected" : ""} onClick={() => setSelectedTime(time)}>{time}</button>
-                        ))}
-                    </div>
-                    {!selectedTime && <p className="hsu-selection-hint">Please select an appointment time.</p>}
+                  <div className="hsu-calendar-column">
+                    <Calendar selectedDate={selectedDate} onSelectDate={(date) => { setSelectedDate(date); setSelectedTime(""); }} />
                   </div>
+                  
+                  <PickupTimeGrid
+                    selectedDate={selectedDate}
+                    selectedTime={selectedTime}
+                    onSelectTime={setSelectedTime}
+                    appointmentsRows={appointmentsRows}
+                    timeSlots={timeSlots}
+                  />
                 </div>
               </section>
 
               <div className="hsu-booking-submit"><button type="submit" className="hsu-primary-button">Generate Ticket</button></div>
             </form>
           </>
-        )}
-
-        {step === "ticket" && selectedService && (
-          <section className="hsu-ticket-page">
-            <h1>Your ticket</h1>
-            <div className="hsu-ticket-card">
-              <p className="hsu-ticket-label">Control number</p>
-              <h2>{ticketNumber}</h2>
-              <div className="hsu-ticket-details">
-                <p><strong>HEALTH SERVICES UNIT</strong></p>
-                <p>{selectedService.title}</p>
-                <p>{form.firstName} {form.lastName}</p>
-                <p>{localStorage.getItem("studentNumber")}</p>
-                <p>{selectedDateLabel} · {selectedTime}</p>
-              </div>
-              <div className="hsu-ticket-note">Appointment fee: <strong>FREE</strong></div>
-              <p className="hsu-ticket-format">Please keep a copy of your appointment ticket.</p>
-              <div className="hsu-ticket-actions">
-                <button type="button" className="hsu-primary-button" onClick={() => window.print()}>Save / Print Ticket</button>
-                <button type="button" className="hsu-secondary-button" onClick={startOver}>Back to HSU</button>
-              </div>
-            </div>
-          </section>
         )}
       </main>
     </div>

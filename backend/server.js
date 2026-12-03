@@ -100,10 +100,10 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   const { officeCode } = req.params;
   const targetCode = String(officeCode).toUpperCase().trim();
 
-  let relationalRangeClause = "s.office_id = 3"; 
+   let relationalRangeClause = "s.office_id = 3"; 
   if (targetCode === "MISU") relationalRangeClause = "a.service_id IN (1, 2, 3, 9)";
   else if (targetCode === "SRAU") relationalRangeClause = "a.service_id IN (4, 5, 6, 15)";
-  else if (targetCode === "HSU") relationalRangeClause = "s.office_id = 1";
+  else if (targetCode === "HSU") relationalRangeClause = "a.department = 'HSU' OR s.office_id = 1";
 
   try {
     const [appointments] = await db.query(`

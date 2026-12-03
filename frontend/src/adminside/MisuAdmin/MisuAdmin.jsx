@@ -85,30 +85,22 @@ export default function MisuAdmin() {
   const today = rows.filter(r => r.date === selectedDate);
   const filtered = useMemo(() => rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.service}`.toLowerCase().includes(query.toLowerCase())), [rows, query]);
 
-  // Dynamic Presentation Demo Filter Range Assignment Engine
   const reportRows = useMemo(() => {
     const anchorDate = new Date(`${selectedDate}T00:00:00`);
     return rows.filter((r) => {
       const rowDate = new Date(`${r.date}T00:00:00`);
-      if (timeframe === "Daily") {
-        return r.date === selectedDate;
-      }
+      if (timeframe === "Daily") return r.date === selectedDate;
       if (timeframe === "Weekly") {
         const start = new Date(anchorDate);
         start.setDate(start.getDate() - 6);
         return rowDate >= start && rowDate <= anchorDate;
       }
-      if (timeframe === "Monthly") {
-        return rowDate.getMonth() === anchorDate.getMonth() && rowDate.getFullYear() === anchorDate.getFullYear();
-      }
-      if (timeframe === "Yearly") {
-        return rowDate.getFullYear() === anchorDate.getFullYear();
-      }
+      if (timeframe === "Monthly") return rowDate.getMonth() === anchorDate.getMonth() && rowDate.getFullYear() === anchorDate.getFullYear();
+      if (timeframe === "Yearly") return rowDate.getFullYear() === anchorDate.getFullYear();
       return true;
     });
   }, [rows, selectedDate, timeframe]);
 
-  // Case-Insensitive Military to Standard 12-Hour Converter & Analytics Map Engine
   const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16, 17).map(hour => ({ 
     hour, 
     count: reportRows.filter(r => { 
@@ -160,7 +152,6 @@ export default function MisuAdmin() {
     setModal(null);
     refreshData();
   }
-
   async function addWalkin(e) {
     e.preventDefault();
     const cleanStudentNumber = draft.number.trim();
@@ -226,6 +217,7 @@ export default function MisuAdmin() {
     setSection("Records");
     setQuery("");
   }
+
   function table(list, withAction = false) {
     return (
       <div className="misu-table-wrap">
@@ -235,7 +227,8 @@ export default function MisuAdmin() {
               <th>Control no.</th>
               <th>Student</th>
               <th>Service</th>
-              <th>Type / Time</th>
+              <th>Date / time</th>
+              <th>Type</th>
               <th>Status</th>
               {withAction && <th>Action</th>}
             </tr>
@@ -251,20 +244,25 @@ export default function MisuAdmin() {
                   <small>{r.number}</small>
                 </td>
                 <td>{r.service}</td>
-                <td>
-                  {r.type}
-                  <small>{r.time}</small>
-                </td>
+                <td>{r.date}<small>{r.time}</small></td>
+                <td>{r.type}</td>
                 <td>
                   <span className={`misu-badge ${badgeClass(r.status)}`}>{r.status}</span>
                 </td>
                 {withAction && (
-                  <td className="misu-row-actions">
-                    {!closedStatuses.includes(r.status) && (
-                      <button className="misu-btn small" type="button" onClick={() => action(r)}>
-                        {r.status === "Waiting" ? "Mark served" : r.status === "Submitted" ? "Start" : r.status === "Processing" ? "Mark ready" : r.status === "Ready for pickup" ? "Verify" : "—"}
-                      </button>
-                    )}
+                  <td>
+                    <div className="misu-row-actions">
+                      {!closedStatuses.includes(r.status) && (
+                        <button className="misu-btn small" type="button" onClick={() => setModal({ type: "verify", row: r })}>
+                          Verify / mark served
+                        </button>
+                      )}
+                      {!closedStatuses.includes(r.status) && (
+                        <button className="misu-btn small outline" type="button" onClick={() => update(r.id, "No-show")}>
+                          No-show
+                        </button>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>
@@ -275,7 +273,6 @@ export default function MisuAdmin() {
       </div>
     );
   }
-
   return (
     <div className="misu-shell">
       <Navbar 
@@ -402,7 +399,7 @@ export default function MisuAdmin() {
                       <table className="misu-table">
                         <thead><tr><th>Date</th><th>Service</th><th>Control no.</th><th>Status</th></tr></thead>
                         <tbody>
-                          {history.map(x => <tr key={x.id}><td>{x.date}</td><td>{x.service}</td><td>{x.id}</td><td><span className={`misu-badge ${badgeClass(x.status)}`}>{x.status}</span></td></tr>)}
+                          {history.map(x => <tr key={x.id}><td>={x.date}</td><td>{x.service}</td><td>{x.id}</td><td><span className={`misu-badge ${badgeClass(x.status)}`}>{x.status}</span></td></tr>)}
                         </tbody>
                       </table>
                     </div>
@@ -498,7 +495,6 @@ export default function MisuAdmin() {
                   const matchingVisitsCount = reportRows.filter(r => {
                     const isValidTransaction = ["Claimed", "Served", "Done", "claimed"].includes(r.status);
                     if (!isValidTransaction) return false;
-
                     const rawTargetName = String(r.service || "").toLowerCase().trim();
                     const currentCategoryName = String(s.name || "").toLowerCase().trim();
                     return rawTargetName.includes(currentCategoryName) || currentCategoryName.includes(rawTargetName);
@@ -524,57 +520,58 @@ export default function MisuAdmin() {
         )}
       </main>
 
-      {modal && modal.type !== "ready" && modal.type !== "verify" && (
+      {modal && modal.type === "walkin" && (
         <div className="misu-overlay" role="presentation">
           <section className="misu-modal" role="dialog" aria-modal="true">
             <button className="misu-close" type="button" onClick={() => setModal(null)} aria-label="Close">×</button>
-            {modal.type === "walkin" ? (
-              <>
-                <h2>Add Counter Walk-In</h2>
-                <p className="muted">No online request ticket is created. The student is added directly to today's database query.</p>
-                <form onSubmit={addWalkin} className="misu-form">
-                  <label>
-                    Student number
-                    <input 
-                      required 
-                      value={draft.number} 
-                      placeholder="e.g. 2024-100400"
-                      onChange={e => setDraft({ ...draft, number: e.target.value })} 
-                      onBlur={async () => {
-                        if (!draft.number.trim()) return;
-                        try {
-                          const res = await fetch(`http://localhost:5000/api/superadmin/validate-student/${draft.number.trim()}`);
-                          const data = await res.json();
-                          if (data.valid) {
-                            setDraft(prev => ({ ...prev, student: data.name }));
-                            setNotice(`Verified student profile match: ${data.name}`);
-                          } else {
-                            setNotice("Warning: Student ID not found in database registry.");
-                          }
-                        } catch (err) { console.error(err); }
-                      }}
-                    />
-                  </label>
-                  <label>Student name<input required value={draft.student} onChange={(e) => setDraft({ ...draft, student: e.target.value })} /></label>
-                  <label>Program<select value={draft.program} onChange={(e) => setDraft({ ...draft, program: e.target.value })}><option>BSIT</option><option>BSCS</option><option>BSBA</option><option>BSED</option></select></label>
-                  <label>Service<select value={draft.service} onChange={(e) => setDraft({ ...draft, service: e.target.value })}>{services.map((s) => <option key={s.id || s.name} value={s.name}>{s.name}</option>)}</select></label>
-                  <button className="misu-btn" type="submit">Save walk-in</button>
-                </form>
-              </>
-            ) : modal.type === "details" ? (
-              <>
-                <h2>Request details</h2>
-                <p className="misu-request-summary"><b>{modal.row.student} · {modal.row.number} · {modal.row.program} · {modal.row.service}</b><br /><span className="muted">Pickup: {modal.row.date} · Receiver: {modal.row.receiver || modal.row.student}</span></p>
-                <h3>Uploaded files</h3>
-                <div className="misu-upload-list">
-                  <div>📄 <b>Valid ID</b><span>Accepted at submission</span></div>
-                  <div>📄 <b>Required document</b><span>Accepted at submission</span></div>
-                </div>
-                <div className="misu-modal-actions" style={{ marginTop: "20px" }}>
-                  <button className="misu-btn outline" type="button" onClick={() => setModal(null)}>Back</button>
-                </div>
-              </>
-            ) : null}
+            <h2>Add Counter Walk-In</h2>
+            <p className="muted">No online request ticket is created. The student is added directly to today's database query.</p>
+            <form onSubmit={addWalkin} className="misu-form">
+              <label>
+                Student number
+                <input 
+                  required 
+                  value={draft.number} 
+                  placeholder="e.g. 2024-100400"
+                  onChange={e => setDraft({ ...draft, number: e.target.value })} 
+                  onBlur={async () => {
+                    if (!draft.number.trim()) return;
+                    try {
+                      const res = await fetch(`http://localhost:5000/api/superadmin/validate-student/${draft.number.trim()}`);
+                      const data = await res.json();
+                      if (data.valid) {
+                        setDraft(prev => ({ ...prev, student: data.name }));
+                        setNotice(`Verified student profile match: ${data.name}`);
+                      } else {
+                        setNotice("Warning: Student ID not found in database registry.");
+                      }
+                    } catch (err) { console.error(err); }
+                  }}
+                />
+              </label>
+              <label>Student name<input required value={draft.student} onChange={(e) => setDraft({ ...draft, student: e.target.value })} /></label>
+              <label>Program<select value={draft.program} onChange={(e) => setDraft({ ...draft, program: e.target.value })}><option>BSIT</option><option>BSCS</option><option>BSBA</option><option>BSED</option></select></label>
+              <label>Service<select value={draft.service} onChange={(e) => setDraft({ ...draft, service: e.target.value })}>{services.map((s) => <option key={s.id || s.name} value={s.name}>{s.name}</option>)}</select></label>
+              <button className="misu-btn" type="submit">Save walk-in</button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {modal && modal.type === "details" && (
+        <div className="misu-overlay" role="presentation">
+          <section className="misu-modal" role="dialog" aria-modal="true">
+            <button className="misu-close" type="button" onClick={() => setModal(null)} aria-label="Close">×</button>
+            <h2>Request details</h2>
+            <p className="misu-request-summary"><b>{modal.row.student} · {modal.row.number} · {modal.row.program} · {modal.row.service}</b><br /><span className="muted">Pickup: {modal.row.date} · Receiver: {modal.row.receiver || modal.row.student}</span></p>
+            <h3>Uploaded files</h3>
+            <div className="misu-upload-list">
+              <div>📄 <b>Valid ID</b><span>Accepted at submission</span></div>
+              <div>📄 <b>Required document</b><span>Accepted at submission</span></div>
+            </div>
+            <div className="misu-modal-actions" style={{ marginTop: "20px" }}>
+              <button className="misu-btn outline" type="button" onClick={() => setModal(null)}>Back</button>
+            </div>
           </section>
         </div>
       )}
