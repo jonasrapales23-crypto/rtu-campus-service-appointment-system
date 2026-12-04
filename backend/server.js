@@ -12,15 +12,11 @@ app.use((req, res, next) => {
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
   next();
-  });
+});
 
-// =================================================================
-// 1. ADVANCED STATUS RESOLUTION GRID
-// =================================================================
 function resolveFrontendStatus(dbStatus, timeSlot, receiverName) {
   const current = String(dbStatus || "pending").toLowerCase().trim();
   if (current === "cancelled") {
-    // If the system find our marker flag, restore it as a formal No-show string attribute
     if (String(receiverName).toUpperCase() === "NO_SHOW") return "No-show";
     return "Cancelled";
   }
@@ -36,7 +32,6 @@ function resolveOfficeByServiceId(serviceId) {
   if ([10, 11, 12, 13, 14].includes(id)) return "BAU";
   return "HSU";
 }
-
 app.get("/api/appointments", async (req, res) => {
   const { studentNumber, userId } = req.query;
   
@@ -93,9 +88,6 @@ app.get("/api/appointments", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
-
-// 3. STRICT OFFICE-SPECIFIC ADMINISTRATIVE FETCHING ENGINE
 app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   const { officeCode } = req.params;
   const targetCode = String(officeCode).toUpperCase().trim();
@@ -106,7 +98,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   } else if (targetCode === "SRAU") {
     relationalRangeClause = "(a.department = 'SRAU' OR a.service_id IN (4, 5, 6, 15))";
   } else if (targetCode === "HSU") {
-    relationalRangeClause = "(a.department = 'HSU' OR (a.service_id NOT IN (1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15) AND s.office_id = 1))";
+    relationalRangeClause = "(a.department = 'HSU' OR (a.service_id IS NULL AND s.office_id = 1))";
   } else if (targetCode === "BAU") {
     relationalRangeClause = "(a.department = 'BAU' OR a.service_id IN (10, 11, 12, 13, 14))";
   }
@@ -150,6 +142,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 app.put("/api/admin/appointments/:id/status", async (req, res) => {
   const { id } = req.params;
   const checkText = String(req.body.status).toLowerCase().trim();
@@ -163,13 +156,12 @@ app.put("/api/admin/appointments/:id/status", async (req, res) => {
     dbStatus = "approved";
   } else if (checkText === "no-show") {
     dbStatus = "cancelled";
-    receiverFlag = "NO_SHOW"; // Hidden system marker separating a staff no-show from a student cancellation
+    receiverFlag = "NO_SHOW";
   }
 
   try {
     await db.query("START TRANSACTION");
     
-    // Updates both the operational ENUM status and embeds our system tracker flag
     await db.query(
       "UPDATE appointments SET status = ?, receiverName = IF(?, ?, receiverName) WHERE id = ? OR controlNumber = ?", 
       [dbStatus, checkText === "no-show", receiverFlag, id, id]
@@ -188,7 +180,6 @@ app.put("/api/admin/appointments/:id/status", async (req, res) => {
   }
 });
 
-// 5. ATOMIC SYSTEM OPERATIONS TRAIL SHEET COLLECTOR
 app.get("/api/admin/audit-logs", async (req, res) => {
   try {
     const [logs] = await db.query("SELECT * FROM audit_logs ORDER BY log_id DESC LIMIT 100");
@@ -209,8 +200,6 @@ app.get("/api/admin/audit-logs", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
-// 6. DYNAMIC OFFICE CAPACITY COUNTER LOOPS
 app.get("/api/appointments/count", async (req, res) => {
   const { officeCode, date, time } = req.query;
   const targetCode = String(officeCode).toUpperCase().trim();
@@ -234,13 +223,11 @@ app.get("/api/appointments/count", async (req, res) => {
   }
 });
 
-// 7. MULTI-OFFICE CREATE BOOKING LOGIC: Resolves service names to keys and slots sequence
 app.post("/api/appointments", async (req, res) => {
   const { controlNumber, officeCode, service, date, time, student, feeText, receiverName } = req.body;
   try {
     await db.query("START TRANSACTION");
 
-    // Resolves explicit top-level variables first before sliding down to session fallbacks
     const studentProgram = String(
       req.body.studentNumber || 
       req.body.student_id_number || 
@@ -262,7 +249,7 @@ app.post("/api/appointments", async (req, res) => {
     const studentEmail = student?.email || req.body.studentEmail || null;
 
     let cleanOffice = officeCode || req.body.officeCode || req.body.department || "GENERAL";
-    const cleanService = service || req.body.service || req.body.config?.service || "Books";
+    const cleanService = service || req.body.service || req.body.config?.service || "Books Collection";
     const cleanDate = date || req.body.appointment_date || req.body.appointmentDate || "2026-12-01";
     const cleanTime = time || req.body.time_slot || req.body.timeSlot || "09:00 AM";
 
@@ -280,13 +267,12 @@ app.post("/api/appointments", async (req, res) => {
     } else {
       userId = users[0]?.id || 1;
     }
-
-        let resolvedServiceId = 10; 
+    let resolvedServiceId = 10; 
     const lowercaseTitle = cleanService.toLowerCase();
 
     if (cleanOffice === "HSU" || lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
       cleanOffice = "HSU";
-      resolvedServiceId = null; // Assigns a unique trailing ID outside MISU's index range
+      resolvedServiceId = null; 
     } else if (lowercaseTitle.includes("receipt")) {
       resolvedServiceId = 1;
       cleanOffice = "MISU";
@@ -311,20 +297,23 @@ app.post("/api/appointments", async (req, res) => {
     } else if (lowercaseTitle.includes("authentication") || lowercaseTitle.includes("ctc")) {
       resolvedServiceId = 15;
       cleanOffice = "SRAU";
+    } else if (lowercaseTitle.includes("books") || lowercaseTitle.includes("book")) {
+      // 🎯 FIXED: Maps books collections directly to service entry key 10 under BAU controls
+      resolvedServiceId = 10;
+      cleanOffice = "BAU";
     } else if (lowercaseTitle.includes("uniform")) {
       resolvedServiceId = 11;
       cleanOffice = "BAU";
     } else if (lowercaseTitle.includes("sablay")) {
       resolvedServiceId = 12;
       cleanOffice = "BAU";
-    } else if (lowercaseTitle.includes("pictorial")) {
+    } else if (lowercaseTitle.includes("pictorial") || lowercaseTitle.includes("yearbook")) {
       resolvedServiceId = 13;
       cleanOffice = "BAU";
     }
 
-
-    if (lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
-      cleanOffice = "HSU"; 
+    if (cleanOffice === "HSU") {
+      // Bypasses index lookup for clinic
     } else if ([1, 2, 3, 9].includes(resolvedServiceId)) {
       cleanOffice = "MISU";
     } else if ([4, 5, 6, 15].includes(resolvedServiceId)) {
@@ -332,7 +321,6 @@ app.post("/api/appointments", async (req, res) => {
     } else if ([10, 11, 12, 13, 14].includes(resolvedServiceId)) {
       cleanOffice = "BAU";
     }
-
     const [officeCheck] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [cleanOffice]);
     if (officeCheck && officeCheck.length > 0 && officeCheck[0].is_open === 0) {
       await db.query("ROLLBACK");
@@ -366,12 +354,24 @@ app.post("/api/appointments", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
-// 7. ACCOUNT DYNAMIC AUTHENTICATION GATEWAY
 app.post("/auth/login", async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) return res.status(400).json({ error: "Please enter both student number and password." });
   const cleanUser = String(username).trim();
+
+  // ZERO-DB STUDENT PRESENTATION GATEWAY: Bypasses user tables to load the hardcoded presentation block
+  if (cleanUser === "2024-100400" && password === "student123") {
+    return res.json({
+      role: "student",
+      officeCode: null,
+      user: { 
+        id: 99, 
+        name: "Juan Dela Cruz", 
+        studentNumber: "2024-100400",
+        email: "student.test@rtu.edu.ph" 
+      }
+    });
+  }
 
   const adminAccounts = {
     "SrauAdmin": { role: "srau-admin", officeCode: "SRAU", name: "Registrar Records Head" },
@@ -417,7 +417,6 @@ app.post("/auth/login", async (req, res) => {
     return res.status(500).json({ error: "Server authentication error: " + err.message });
   }
 });
-
 // 8. SECURE ACCOUNT RECOVERY ENGINE GATEWAY
 app.post("/auth/forgot-password", async (req, res) => {
   const { studentNumber, email, newPassword } = req.body;
@@ -472,7 +471,8 @@ app.post("/api/auth/register", async (req, res) => {
     const nlpResponse = await fetch("http://localhost:8000/check-email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: cleanEmail, first_name: fName, last_name: lName })
+      body: JSON.stringify({ email: cleanEmail, first_name: fName, last_name: lName }),
+      signal: AbortSignal.timeout(1500)
     });
 
     if (nlpResponse.ok) {
@@ -482,7 +482,7 @@ app.post("/api/auth/register", async (req, res) => {
       }
     }
   } catch (e) { 
-    console.warn("[NLP Bridge Link Offline] Proceeding via fallback verification handles."); 
+    console.warn("[NLP Bridge Link Offline] Proceeding via fallback verification handles safely."); 
   }
 
   try {
@@ -522,7 +522,6 @@ app.put("/api/appointments/:id/reschedule", async (req, res) => {
     res.status(500).json({ error: e.message }); 
   }
 });
-
 // SERVICE MATRIX LOOKUP ASSISTANTS FOR OFFICE CONTROLS
 app.get("/api/admin/services/:officeCode", async (req, res) => {
   const code = String(req.params.officeCode).toUpperCase().trim();
@@ -576,20 +575,16 @@ app.put("/api/superadmin/services/batch", async (req, res) => {
 
   try {
     await db.query("START TRANSACTION");
-    
     for (let s of services) {
-      // Commits the modified text fields straight back to your live table keys
       await db.query(
         "UPDATE services SET service_name = ?, fee_text = ? WHERE id = ?",
         [String(s.service).trim(), String(s.fee).trim(), parseInt(s.id)]
       );
     }
-    
     await db.query(
       'INSERT INTO audit_logs (action, details, ip_address) VALUES ("SYSTEM_WIDE_PRICING_UPDATE", "SuperAdmin modified master pricing index fees configuration", ?)',
       [req.ip]
     );
-    
     await db.query("COMMIT");
     res.json({ success: true, message: "Master pricing matrices saved successfully." });
   } catch (err) {
@@ -598,12 +593,11 @@ app.put("/api/superadmin/services/batch", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 app.put("/api/superadmin/offices/:code/toggle", async (req, res) => {
   const { code } = req.params;
   try {
     await db.query("START TRANSACTION");
-
-    // 1. Fetch current office state
     const [rows] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [code]);
     if (!rows || rows.length === 0) {
       await db.query("ROLLBACK");
@@ -613,15 +607,11 @@ app.put("/api/superadmin/offices/:code/toggle", async (req, res) => {
     const nextState = rows[0].is_open === 1 ? 0 : 1;
     const nextStateLabel = nextState === 1 ? "Open" : "Closed";
 
-    // 2. Commit the new toggle status directly to the core row cell
     await db.query("UPDATE offices SET is_open = ? WHERE office_code = ?", [nextState, code]);
-
-    // 3. Log the operation in your audit trail sheet
     await db.query(
       'INSERT INTO audit_logs (action, details, ip_address) VALUES ("OFFICE_TOGGLE", ?, ?)',
       [`SuperAdmin toggled office status for ${code} to: ${nextStateLabel}`, req.ip]
     );
-
     await db.query("COMMIT");
     res.json({ success: true, status: nextStateLabel });
   } catch (err) {
@@ -629,16 +619,14 @@ app.put("/api/superadmin/offices/:code/toggle", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 app.get("/api/superadmin/offices/:code/status", async (req, res) => {
   const { code } = req.params;
   try {
     const [rows] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [code]);
-    
     if (!rows || rows.length === 0) {
       return res.status(404).json({ error: "Office code not found." });
     }
-
-    // Convert the database tinyint (1 or 0) into your frontend status string labels
     const statusLabel = rows[0].is_open === 1 ? "Open" : "Closed";
     res.json({ status: statusLabel });
   } catch (err) {
@@ -646,6 +634,7 @@ app.get("/api/superadmin/offices/:code/status", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 // SUPERADMIN: GET BUSIEST HOURS ANALYTICS FREQUENCIES
 app.get("/api/superadmin/analytics/busiest-hours", async (req, res) => {
   try {
@@ -659,15 +648,12 @@ app.get("/api/superadmin/analytics/busiest-hours", async (req, res) => {
       GROUP BY HOUR(time_slot)
       ORDER BY HOUR(time_slot) ASC
     `);
-    
-    // Find maximum count to calculate percentage heights dynamically on frontend
     const maxCount = rows.reduce((max, r) => r.count > max ? r.count : max, 0);
     const formatted = rows.map(r => ({
-      t: r.time_label.replace(/^0/, ""), // Strips leading zeros (e.g. 08 AM -> 8 AM)
+      t: r.time_label.replace(/^0/, ""), 
       v: maxCount > 0 ? Math.round((r.count / maxCount) * 100) : 0,
       rawCount: r.count
     }));
-    
     res.json(formatted);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -687,13 +673,11 @@ app.get("/api/superadmin/analytics/requested-services", async (req, res) => {
       ORDER BY count DESC
       LIMIT 3
     `);
-    
     const formatted = rows.map((r, idx) => ({
       rank: String(idx + 1).padStart(2, "0"),
       name: r.service_name,
       demand: r.count > 10 ? "High" : r.count > 4 ? "Medium" : "Low"
     }));
-    
     res.json(formatted);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -727,6 +711,7 @@ app.put("/api/slots/:officeCode", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 // ADMINISTRATIVE GATEWAY: REAL-TIME STUDENT ACCESS IDENTITY CHECKER
 app.get("/api/superadmin/validate-student/:studentNumber", async (req, res) => {
   const { studentNumber } = req.params;
@@ -735,7 +720,6 @@ app.get("/api/superadmin/validate-student/:studentNumber", async (req, res) => {
       "SELECT name, student_id_number FROM users WHERE student_id_number = ? AND role = 'student' LIMIT 1",
       [studentNumber.trim()]
     );
-    
     if (rows.length > 0) {
       res.json({ valid: true, name: rows[0].name });
     } else {
@@ -745,6 +729,5 @@ app.get("/api/superadmin/validate-student/:studentNumber", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-
 
 app.listen(PORT, () => console.log(`Backend Server running on port ${PORT}`));
