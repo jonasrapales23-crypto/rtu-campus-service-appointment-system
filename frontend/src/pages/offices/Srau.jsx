@@ -126,7 +126,7 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
               ) : isFull ? (
                 <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
               ) : (
-                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} left</span>
+                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} slots</span>
               )}
             </button>
           );

@@ -65,7 +65,7 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
           const remaining = Math.max(0, slot.capacity - booked); const closed = slot.closed === 1 || slot.closed === true; const full = remaining === 0 || closed;
           return (
             <button key={`time-slot-${lbl}`} type="button" disabled={full} className={`${selectedTime === lbl ? "selected" : ""} ${full ? "slot-full-disabled" : ""}`} onClick={() => onSelectTime(lbl)} style={full ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}>
-              {lbl} {closed ? <span> · Closed</span> : full ? <span style={{ color: "#dc2626", fontWeight: "700" }}> · Full</span> : <span style={{ color: "#059669" }}> · {remaining} left</span>}
+              {lbl} {closed ? <span> · Closed</span> : full ? <span style={{ color: "#dc2626", fontWeight: "700" }}> · Full</span> : <span style={{ color: "#059669" }}> · {remaining} slots</span>}
             </button>
           );
         })}

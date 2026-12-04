@@ -119,7 +119,7 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
               ) : isFull ? (
                 <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
               ) : (
-                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} left</span>
+                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} slots</span>
               )}
             </button>
           );
@@ -140,6 +140,7 @@ export default function Misu() {
   const [selectedTime, setSelectedTime] = useState("");
   const [form, setForm] = useState({ requestType: "first-time" });
   const [uploadedFile, setUploadedFile] = useState(null);
+  const [receiptFile, setReceiptFile] = useState(null);
   const [ticketNumber, setTicketNumber] = useState("");
 
   const [appointmentsRows, setAppointmentsRows] = useState([]);
@@ -181,6 +182,7 @@ export default function Misu() {
     setSelectedService(service);
     setSelectedTime("");
     setUploadedFile(null);
+    setReceiptFile(null);
     setForm({ requestType: "first-time" });
     setStep("booking");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -203,9 +205,14 @@ export default function Misu() {
     }
 
     if (needsUpload && !uploadedFile) {
-      alert("Please upload the required document.");
-      return;
-    }
+  alert("Please upload the required document.");
+  return;
+}
+
+if (selectedService.id === "id" && form.requestType === "replacement" && !receiptFile) {
+  alert("Please upload a copy of your receipt.");
+  return;
+}
 
     if (!selectedTime) {
       alert("Please select an appointment time.");
@@ -329,12 +336,42 @@ export default function Misu() {
                 )}
 
                 {needsUpload && (
-                  <div className="misu-upload-field">
-                    <label htmlFor="misuDocument">{uploadTitle} *</label>
-                    <input id="misuDocument" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setUploadedFile(e.target.files?.[0] || null)} required />
-                    {uploadedFile && <p className="misu-file-name">Selected file: {uploadedFile.name}</p>}
-                  </div>
-                )}
+  <>
+    <div className="misu-upload-field">
+      <label htmlFor="misuDocument">{uploadTitle} *</label>
+      <input
+        id="misuDocument"
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png"
+        onChange={(e) => setUploadedFile(e.target.files?.[0] || null)}
+        required
+      />
+      {uploadedFile && (
+        <p className="misu-file-name">
+          Selected file: {uploadedFile.name}
+        </p>
+      )}
+    </div>
+
+    {selectedService.id === "id" && form.requestType === "replacement" && (
+      <div className="misu-upload-field">
+        <label htmlFor="misuReceipt">Upload a copy/photo of your receipt *</label>
+        <input
+          id="misuReceipt"
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png"
+          onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+          required
+        />
+        {receiptFile && (
+          <p className="misu-file-name">
+            Selected file: {receiptFile.name}
+          </p>
+        )}
+      </div>
+    )}
+  </>
+)}
               </section>
 
               <section className="hsu-panel hsu-schedule-panel">

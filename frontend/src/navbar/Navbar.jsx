@@ -55,14 +55,28 @@ export default function Navbar({ activePage = "", accountType = "student", admin
         </a>
         <nav className="nav-links admin-nav-links">
           {adminLinks.map((item) => (
-            <button key={item} type="button" className={adminSection === item ? "active-nav" : ""} onClick={() => onAdminNavigate?.(item)}>{item}</button>
+            <button key={item} type="button" className={adminSection === item ? "active-nav" : ""} onClick={() => onAdminNavigate?.(item)}>
+  {item === "Audit log" ? "Activity Log" : item}
+</button>
           ))}
           <button className="logout-button" type="button" onClick={handleLogout}>Log out</button>
         </nav>
         <button className="nav-burger" type="button" onClick={() => setMenuOpen((open) => !open)}>☰</button>
         {menuOpen && (
           <nav className="nav-drawer">
-            {adminLinks.map((item) => <button key={item} type="button" className={adminSection === item ? "active-nav" : ""} onClick={() => { onAdminNavigate?.(item); setMenuOpen(false); }}>{item}</button>)}
+            {adminLinks.map((item) => (
+  <button
+    key={item}
+    type="button"
+    className={adminSection === item ? "active-nav" : ""}
+    onClick={() => {
+      onAdminNavigate?.(item);
+      setMenuOpen(false);
+    }}
+  >
+    {item === "Audit log" ? "Activity Log" : item}
+  </button>
+))}
             <button type="button" onClick={handleLogout}>Log out</button>
           </nav>
         )}

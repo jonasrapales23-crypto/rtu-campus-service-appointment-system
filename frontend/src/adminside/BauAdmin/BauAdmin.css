@@ -5,3 +5,62 @@
 @media(max-width:850px){.bau-slot-layout{grid-template-columns:1fr}.bau-calendar{max-width:none}.bau-calendar-grid>span,.bau-calendar-grid>button{min-height:38px}.bau-slot-details .bau-slot-date{align-items:stretch;flex-direction:column}.bau-slot-details .bau-slot-date>div{margin-right:0}.bau-slot-summary{grid-template-columns:1fr}.bau-records-access,.bau-records-back{align-items:flex-start;flex-direction:column}}
 
 .bau-book-list-image{display:block;width:min(100%,760px);height:auto;margin:12px auto;border:1px solid #d9deea;border-radius:10px;object-fit:contain;background:#fff}
+/* BAU Item Details column */
+.bau-shell .misu-table th:nth-child(4),
+.bau-shell .misu-table td:nth-child(4) {
+  min-width: 180px;
+  white-space: normal;
+}
+/* BAU monochromatic admin color theme */
+
+/* Dashboard statistics cards */
+.bau-shell .misu-stats > button.red,
+.bau-shell .misu-stats > button.green,
+.bau-shell .misu-stats > div.red,
+.bau-shell .misu-stats > div.green {
+  background: #f1f3f6;
+  border-color: #d8dee8;
+  color: #344054;
+}
+
+.bau-shell .misu-stats > button.red strong,
+.bau-shell .misu-stats > button.green strong,
+.bau-shell .misu-stats > div.red strong,
+.bau-shell .misu-stats > div.green strong {
+  color: #344054;
+}
+
+/* Appointment status badges */
+.bau-shell .misu-badge {
+  background: #e9edf2;
+  color: #475467;
+  border: 1px solid #d5dce5;
+}
+
+/* Slot status badges */
+.bau-shell .bau-slot-status,
+.bau-shell .bau-neutral-badge {
+  background: #e9edf2 !important;
+  color: #475467 !important;
+  border: 1px solid #d5dce5;
+}
+
+/* Calendar selected date */
+.bau-shell .bau-calendar-grid > button.selected {
+  background: #475467;
+  color: #fff;
+}
+
+.bau-shell .bau-calendar-grid > button:hover {
+  background: #e2e6ec;
+}
+
+/* Slot summary */
+.bau-shell .bau-slot-summary > div {
+  background: #f1f3f6;
+  border-color: #d8dee8;
+}
+
+.bau-shell .bau-slot-summary b {
+  color: #344054;
+}

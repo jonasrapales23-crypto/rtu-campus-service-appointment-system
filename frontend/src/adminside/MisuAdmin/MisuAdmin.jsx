@@ -348,12 +348,12 @@ export default function MisuAdmin() {
                           <td><strong>{s.booked}</strong> students</td>
                           <td>
                             {s.closed ? (
-                              <span className="misu-badge status-badge cancelled" style={{ backgroundColor: "#6b7280" }}>Closed</span>
-                            ) : s.left === 0 ? (
-                              <span className="misu-badge status-badge no-show" style={{ backgroundColor: "#ef4444" }}>Full</span>
-                            ) : (
-                              <span className="misu-badge status-badge approved" style={{ backgroundColor: "#10b981" }}>{s.left} left</span>
-                            )}
+  <span className="misu-badge">Closed</span>
+) : s.left === 0 ? (
+  <span className="misu-badge">Full</span>
+) : (
+  <span className="misu-badge">{s.left} left</span>
+)}
                           </td>
                         </tr>
                       ))}
