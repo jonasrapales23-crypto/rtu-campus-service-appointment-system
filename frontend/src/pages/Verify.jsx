@@ -82,7 +82,7 @@ export default function VerifyDocument() {
                 style={{ width: "100%", padding: "10px", borderRadius: "6px", border: "1px solid #ccc" }}
               >
                 <option value="valid_id">Valid Student ID Card</option>
-                <option value="authorization letter">Official Authorization Letter</option>
+                <option value="authorization_letter">Official Authorization Letter</option>
               </select>
             </div>
 
