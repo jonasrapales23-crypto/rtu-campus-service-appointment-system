@@ -157,6 +157,7 @@ export default function Misu() {
   const [selectedDate, setSelectedDate] = useState(() => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
+    while (date.getDay() === 0 || date.getDay() === 6) date.setDate(date.getDate() + 1);
     return date;
   });
   const [selectedTime, setSelectedTime] = useState("");
@@ -279,9 +280,10 @@ export default function Misu() {
     setSelectedService(null);
     setSelectedTime("");
     setUploadedFile(null);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    setSelectedDate(today);
+    const next = new Date();
+    next.setHours(0, 0, 0, 0);
+    while (next.getDay() === 0 || next.getDay() === 6) next.setDate(next.getDate() + 1);
+    setSelectedDate(next);
     setTicketNumber("");
     setForm({ requestType: "first-time" });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -457,4 +459,5 @@ export default function Misu() {
       </main>
     </div>
   );
+  
 }

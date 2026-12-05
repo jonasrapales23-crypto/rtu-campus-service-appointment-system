@@ -101,7 +101,12 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
 export default function Hsu() {
   const [step, setStep] = useState("services"); 
   const [selectedService, setSelectedService] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(() => { const d = new Date(); d.setHours(0,0,0,0); return d; });
+  const [selectedDate, setSelectedDate] = useState(() => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  return d;
+});
   const [selectedTime, setSelectedTime] = useState(""); 
   const [appointmentsRows, setAppointmentsRows] = useState([]); 
   const [timeSlots, setTimeSlots] = useState([]);
