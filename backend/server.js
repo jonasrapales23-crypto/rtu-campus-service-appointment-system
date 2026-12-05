@@ -1,4 +1,3 @@
-// PART 1 OF 3: INITIALIZATION, TIME UTILITIES, AND DATA PARSERS
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -25,25 +24,25 @@ function hashPasswordNative(plainText) {
 function formatDbTimeTo12Hour(dbTimeStr) {
   const clean = String(dbTimeStr || "").trim();
   if (clean.includes("AM") || clean.includes("PM") || clean.includes("Walk-in")) return clean;
-  
+
   const parts = clean.split(":");
   if (parts.length < 2) return clean;
-  
+
   let h = parseInt(parts[0]);
   const m = parts[1];
-  
+
   if (h === 4 || h === 16) return "04:" + m + " PM";
   if (h === 8) return "08:" + m + " AM";
   if (h === 9) return "09:" + m + " AM";
   if (h === 10) return "10:" + m + " AM";
   if (h === 11) return "11:" + m + " AM";
-  
+
   const ampm = h >= 12 ? "PM" : "AM";
   const displayHours = h % 12 === 0 ? 12 : h % 12;
   return `${String(displayHours).padStart(2, "0")}:${m} ${ampm}`;
 }
 
-  function to24Hour(t) {
+function to24Hour(t) {
   const s = String(t || "").trim().toUpperCase();
   const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
   if (!m) return null;
@@ -78,19 +77,19 @@ function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode
   }
 
   if (sId === 10) {
-    return { 
-      type: "book", 
-      title: rawText, 
-      code: trueItemCode || "BAU-B", 
+    return {
+      type: "book",
+      title: rawText,
+      code: trueItemCode || "BAU-B",
       price: baseFee
     };
   }
 
   if (sId === 12) {
-    return { 
-      type: "sablay", 
-      department: rawText.includes("Sablay - ") ? rawText.split(" - ")[1] || "CCSAS" : "CCSAS", 
-      size: rawText.includes(" - ") ? rawText.split(" - ")[2] || "Regular" : "Regular" 
+    return {
+      type: "sablay",
+      department: rawText.includes("Sablay - ") ? rawText.split(" - ")[1] || "CCSAS" : "CCSAS",
+      size: rawText.includes(" - ") ? rawText.split(" - ")[2] || "Regular" : "Regular"
     };
   }
 
@@ -105,7 +104,7 @@ async function calculateDynamicUniformFee(itemsText) {
 
   try {
     const [prices] = await db.query("SELECT sub_service_name, fee_amount FROM sub_services WHERE service_id = 11");
-    
+
     if (Array.isArray(prices)) {
       const lowercaseOrder = cleanText.toLowerCase();
 
@@ -182,7 +181,7 @@ function resolveFrontendStatus(dbStatus, timeSlot, receiverName) {
     if (String(receiverName).toUpperCase() === "NO_SHOW") return "No-show";
     return "Cancelled";
   }
-  if (current === "approved") return "Claimed"; 
+  if (current === "approved") return "Claimed";
   if (String(timeSlot).toLowerCase().includes("walk-in")) return "Processing";
   return "Submitted";
 }
@@ -278,7 +277,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   const { officeCode } = req.params;
   const targetCode = String(officeCode).toUpperCase().trim();
 
-  let relationalRangeClause = "a.department = " + db.escape(targetCode); 
+  let relationalRangeClause = "a.department = " + db.escape(targetCode);
   if (targetCode === "MISU") {
     relationalRangeClause = "(a.department = 'MISU' OR a.service_id IN (1, 2, 3, 9))";
   } else if (targetCode === "SRAU") {
@@ -319,13 +318,13 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
       GROUP BY a.id
       ORDER BY a.id DESC
     `);
-    
+
     const formatted = await Promise.all(appointments.map(async (r) => {
       const isBook = parseInt(r.service_id) === 10;
       const isUniform = parseInt(r.service_id) === 11 || String(r.service).toLowerCase().includes("polo:") || String(r.service).toLowerCase().includes("blouse:") || String(r.service).toLowerCase().includes("pants:");
       const passCode = isBook ? r.trueItemCode : null;
       let finalFeeAmount = parseFloat(r.fee || 0);
-      
+
       if (isUniform) {
         finalFeeAmount = await calculateDynamicUniformFee(r.service);
       }
@@ -352,7 +351,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
 app.put("/api/admin/appointments/:id/status", async (req, res) => {
   const { id } = req.params;
   const checkText = String(req.body.status).toLowerCase().trim();
-  
+
   let dbStatus = "pending";
   let receiverFlag = req.body.receiverName || null;
 
@@ -368,18 +367,18 @@ app.put("/api/admin/appointments/:id/status", async (req, res) => {
   try {
     await db.query("START TRANSACTION");
     await db.query(
-      "UPDATE appointments SET status = ?, receiverName = IF(?, ?, receiverName) WHERE id = ? OR controlNumber = ?", 
+      "UPDATE appointments SET status = ?, receiverName = IF(?, ?, receiverName) WHERE id = ? OR controlNumber = ?",
       [dbStatus, checkText === "no-show", receiverFlag, id, id]
     );
     await db.query(
-      'INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_STATUS", ?, ?)', 
+      'INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_STATUS", ?, ?)',
       [`Updated record #${id} to state: ${dbStatus} (${checkText})`, req.ip]
     );
     await db.query("COMMIT");
     res.json({ success: true, id, status: req.body.status });
-  } catch (err) { 
-    await db.query("ROLLBACK"); 
-    res.status(500).json({ error: err.message }); 
+  } catch (err) {
+    await db.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -406,7 +405,7 @@ app.get("/api/admin/audit-logs", async (req, res) => {
 app.get("/api/appointments/count", async (req, res) => {
   const { officeCode, date, time } = req.query;
   const targetCode = String(officeCode).toUpperCase().trim();
-  
+
   let clause = "a.department = " + db.escape(targetCode);
   if (targetCode === "MISU") {
     clause = "(a.department = 'MISU' OR a.service_id IN (1, 2, 3, 9))";
@@ -434,7 +433,11 @@ app.post("/api/appointments", async (req, res) => {
   try {
     await db.query("START TRANSACTION");
 
-    const studentProgram = String(req.body.studentNumber || req.body.student_id_number || student?.studentNumber || student?.program || req.body.studentProgram || "2024-100400").trim();
+    const studentProgram = String(req.body.studentNumber || req.body.student_id_number || student?.studentNumber || student?.program || req.body.studentProgram || "").trim();
+    if (!studentProgram) {
+      await db.query("ROLLBACK");
+      return res.status(400).json({ error: "Student number is required." });
+    }
     const studentName = String(req.body.profileName || req.body.studentName || req.body.name || student?.name || req.body.fullName || "Student User").trim();
     const studentEmail = student?.email || req.body.studentEmail || null;
 
@@ -457,17 +460,17 @@ app.post("/api/appointments", async (req, res) => {
     } else {
       userId = users[0]?.id || 1;
     }
-    
-    let resolvedServiceId = 10; 
+
+    let resolvedServiceId = 10;
     const lowercaseTitle = cleanService.toLowerCase();
 
     if (cleanOffice === "HSU" || lowercaseTitle.includes("medical") || lowercaseTitle.includes("dental") || lowercaseTitle.includes("consultation") || lowercaseTitle.includes("assessment")) {
       cleanOffice = "HSU";
-      resolvedServiceId = null; 
+      resolvedServiceId = null;
     } else if (lowercaseTitle.includes("receipt")) {
       resolvedServiceId = 1;
       cleanOffice = "MISU";
-    } else if (lowercaseTitle.includes("grade")) {  
+    } else if (lowercaseTitle.includes("grade")) {
       resolvedServiceId = 2;
       cleanOffice = "MISU";
     } else if (lowercaseTitle.includes("registration")) {
@@ -511,7 +514,7 @@ app.post("/api/appointments", async (req, res) => {
     } else if ([10, 11, 12, 13, 14].includes(resolvedServiceId)) {
       cleanOffice = "BAU";
     }
-    
+
     const [officeCheck] = await db.query("SELECT is_open FROM offices WHERE office_code = ?", [cleanOffice]);
     if (officeCheck && officeCheck.length > 0 && officeCheck[0].is_open === 0) {
       await db.query("ROLLBACK");
@@ -534,7 +537,7 @@ app.post("/api/appointments", async (req, res) => {
     // Aligns calculation parameters dynamically right before committing data rows to clear token leaks
     let adjustedFeeValue = feeText || "0.00";
     const isUniformRequest = parseInt(resolvedServiceId) === 11 || lowercaseTitle.includes("polo:") || lowercaseTitle.includes("blouse:") || lowercaseTitle.includes("pants:");
-    
+
     if (isUniformRequest) {
       const evaluatedUniformTotalCost = await calculateDynamicUniformFee(cleanService);
       adjustedFeeValue = String(evaluatedUniformTotalCost.toFixed(2));
@@ -547,16 +550,16 @@ app.post("/api/appointments", async (req, res) => {
 
     await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("BOOK_APPOINTMENT", ?, ?)', [`Student ${studentName} booked service. [Office: ${cleanOffice}]`, req.ip]);
     await db.query("COMMIT");
-    
-    res.status(201).json({ 
-      id: String(result.insertId), 
-      controlNumber: generatedControlNo, 
-      officeCode: cleanOffice, 
-      service: cleanService, 
-      status: "Submitted", 
-      queue: nextQueue, 
+
+    res.status(201).json({
+      id: String(result.insertId),
+      controlNumber: generatedControlNo,
+      officeCode: cleanOffice,
+      service: cleanService,
+      status: "Submitted",
+      queue: nextQueue,
       time_slot: formatDbTimeTo12Hour(cleanTime),
-      feeText: adjustedFeeValue 
+      feeText: adjustedFeeValue
     });
   } catch (err) {
     await db.query("ROLLBACK");
@@ -575,8 +578,8 @@ app.post("/auth/login", async (req, res) => {
   const adminAccounts = {
     "SrauAdmin": { role: "srau-admin", officeCode: "SRAU", name: "Registrar Records Head" },
     "MisuAdmin": { role: "misu-admin", officeCode: "MISU", name: "MISU Tech Window Administrator" },
-    "HsuAdmin":  { role: "hsu-admin", officeCode: "HSU",  name: "Health Clinic Staff Lead" },
-    "BauAdmin":  { role: "bau-admin", officeCode: "BAU",  name: "Business Affairs Supervisor" },
+    "HsuAdmin": { role: "hsu-admin", officeCode: "HSU", name: "Health Clinic Staff Lead" },
+    "BauAdmin": { role: "bau-admin", officeCode: "BAU", name: "Business Affairs Supervisor" },
     "SuperAdmin": { role: "super-admin", officeCode: "SUPER", name: "System Super Admin" }
   };
 
@@ -604,7 +607,7 @@ app.post("/auth/login", async (req, res) => {
 
     const rawRole = String(targetUser.role || "student").toLowerCase().trim();
     const idKey = String(targetUser.student_id_number || "").toLowerCase().trim();
-    
+
     let assignedRole = "student";
     let resolvedOfficeCode = null;
 
@@ -619,11 +622,11 @@ app.post("/auth/login", async (req, res) => {
     return res.json({
       role: assignedRole,
       officeCode: resolvedOfficeCode,
-      user: { 
-        id: targetUser.id, 
-        name: targetUser.name || "Administrative Staff", 
+      user: {
+        id: targetUser.id,
+        name: targetUser.name || "Administrative Staff",
         studentNumber: targetUser.student_id_number,
-        email: targetUser.email 
+        email: targetUser.email
       }
     });
   } catch (err) {
@@ -634,16 +637,16 @@ app.post("/auth/login", async (req, res) => {
 app.post("/auth/forgot-password", async (req, res) => {
   const { studentNumber, email, newPassword } = req.body;
   if (!studentNumber || !email || !newPassword) return res.status(400).json({ error: "All configuration inputs are required to reset password." });
-  
+
   const cleanNumber = String(studentNumber).trim();
   const cleanEmail = String(email).trim().toLowerCase();
 
   try {
     await db.query("START TRANSACTION");
     const [users] = await db.query("SELECT id, name FROM users WHERE student_id_number = ? AND email = ?", [cleanNumber, cleanEmail]);
-    if (!users || users.length === 0) { 
-      await db.query("ROLLBACK"); 
-      return res.status(404).json({ error: "No matching account profile found." }); 
+    if (!users || users.length === 0) {
+      await db.query("ROLLBACK");
+      return res.status(404).json({ error: "No matching account profile found." });
     }
     const targetUser = users[0];
 
@@ -652,9 +655,9 @@ app.post("/auth/forgot-password", async (req, res) => {
     await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("PASSWORD_RESET", ?, ?)', [`Account password updated successfully for: ${targetUser.name}`, req.ip]);
     await db.query("COMMIT");
     res.json({ success: true, message: "Password updated successfully." });
-  } catch (err) { 
-    await db.query("ROLLBACK"); 
-    res.status(500).json({ error: err.message }); 
+  } catch (err) {
+    await db.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -693,44 +696,44 @@ app.post("/api/auth/register", async (req, res) => {
         return res.status(400).json({ error: `Security Halt: Registration denied.` });
       }
     }
-  } catch (e) { 
-    console.warn("[NLP Bridge Link Offline] Fallback verification logic enabled."); 
+  } catch (e) {
+    console.warn("[NLP Bridge Link Offline] Fallback verification logic enabled.");
   }
 
   try {
     await db.query("START TRANSACTION");
     const [existing] = await db.query("SELECT id FROM users WHERE student_id_number = ? OR email = ?", [cleanNumber, cleanEmail]);
-    if (existing && existing.length > 0) { 
-      await db.query("ROLLBACK"); 
-      return res.status(400).json({ error: "This Student ID number or email address is already registered." }); 
+    if (existing && existing.length > 0) {
+      await db.query("ROLLBACK");
+      return res.status(400).json({ error: "This Student ID number or email address is already registered." });
     }
-    
+
     const encryptedRegistrationPassword = hashPasswordNative(password);
     const [result] = await db.query("INSERT INTO users (student_id_number, name, email, password, role) VALUES (?, ?, ?, ?, 'student')", [cleanNumber, cleanName, cleanEmail, encryptedRegistrationPassword]);
     await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("STUDENT_REGISTRATION", ?, ?)', [`Student registration success: ${cleanName}`, req.ip]);
     await db.query("COMMIT");
     res.status(201).json({ success: true, role: "student", user: { id: result.insertId, name: cleanName, studentNumber: cleanNumber, email: cleanEmail } });
-  } catch (err) { 
-    await db.query("ROLLBACK"); 
-    res.status(500).json({ error: err.message }); 
+  } catch (err) {
+    await db.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
   }
 });
 // PART 8 OF 10: MODIFICATION ENDPOINTS AND SERVICE CONTROL CONTROLLERS
 app.put("/api/appointments/:id/cancel", async (req, res) => {
-  try { 
-    await db.query("UPDATE appointments SET status = 'cancelled' WHERE id = ? OR controlNumber = ?", [req.params.id, req.params.id]); 
-    res.json({ success: true }); 
-  } catch (e) { 
-    res.status(500).json({ error: e.message }); 
+  try {
+    await db.query("UPDATE appointments SET status = 'cancelled' WHERE id = ? OR controlNumber = ?", [req.params.id, req.params.id]);
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 
 app.put("/api/appointments/:id/reschedule", async (req, res) => {
-  try { 
-    await db.query("UPDATE appointments SET appointment_date = ?, time_slot = ? WHERE id = ? OR controlNumber = ?", [req.body.date, req.body.time, req.params.id, req.params.id]); 
-    res.json({ success: true }); 
-  } catch (e) { 
-    res.status(500).json({ error: e.message }); 
+  try {
+    await db.query("UPDATE appointments SET appointment_date = ?, time_slot = ? WHERE id = ? OR controlNumber = ?", [req.body.date, to24Hour(req.body.time) || req.body.time, req.params.id, req.params.id]);
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 
@@ -740,33 +743,33 @@ app.get("/api/admin/services/:officeCode", async (req, res) => {
   try {
     const [rows] = await db.query("SELECT id, service_name, fee_text FROM services WHERE office_id = ? OR id IN (1,2,3,9)", [oId]);
     res.json(rows);
-  } catch (e) { 
-    res.status(500).json({ error: e.message }); 
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 
 app.put("/api/admin/services/:serviceId/fee", async (req, res) => {
-  try { 
-    await db.query("UPDATE services SET fee_text = ? WHERE id = ?", [req.body.feeText, req.params.serviceId]); 
-    res.json({ success: true }); 
-  } catch (e) { 
-    res.status(500).json({ error: e.message }); 
+  try {
+    await db.query("UPDATE services SET fee_text = ? WHERE id = ?", [req.body.feeText, req.params.serviceId]);
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 
 app.get("/api/admin/services/:serviceId/sub-services", async (req, res) => {
-  try { 
-    const [sub] = await db.query("SELECT id, service_id, sub_service_name AS name, fee_amount AS fee, is_available AS available FROM sub_services WHERE service_id = ?", [req.params.serviceId]); 
-    res.json(sub); 
-  } catch (e) { 
-    res.status(500).json({ error: e.message }); 
+  try {
+    const [sub] = await db.query("SELECT id, service_id, sub_service_name AS name, fee_amount AS fee, is_available AS available FROM sub_services WHERE service_id = ?", [req.params.serviceId]);
+    res.json(sub);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 
 app.put("/api/admin/sub-services/batch", async (req, res) => {
   try {
     await db.query("START TRANSACTION");
-    for (let item of req.body.items) { 
+    for (let item of req.body.items) {
       const price = parseFloat(item.fee) || 0;
       const status = item.available ? 1 : 0;
       const itemName = item.sub_service_name || item.name;
@@ -778,16 +781,16 @@ app.put("/api/admin/sub-services/batch", async (req, res) => {
         );
       } else {
         await db.query(
-          "UPDATE sub_services SET fee_amount = ?, is_available = ? WHERE id = ?", 
+          "UPDATE sub_services SET fee_amount = ?, is_available = ? WHERE id = ?",
           [price, status, item.id]
-        ); 
+        );
       }
     }
-    await db.query("COMMIT"); 
+    await db.query("COMMIT");
     res.json({ success: true });
-  } catch (e) { 
-    await db.query("ROLLBACK"); 
-    res.status(500).json({ error: e.message }); 
+  } catch (e) {
+    await db.query("ROLLBACK");
+    res.status(500).json({ error: e.message });
   }
 });
 // PART 9 OF 10: SUPERADMIN ACCOUNT, CONFIGURATION BATCH, AND ANALYTICS CONTROLLER
@@ -854,7 +857,7 @@ app.get("/api/superadmin/analytics/busiest-hours", async (req, res) => {
     const [rows] = await db.query(`SELECT HOUR(time_slot) as hour_num, TIME_FORMAT(time_slot, '%h %p') as time_label, COUNT(*) as count FROM appointments WHERE status != 'cancelled' GROUP BY HOUR(time_slot) ORDER BY HOUR(time_slot) ASC`);
     const maxCount = rows.reduce((max, r) => r.count > max ? r.count : max, 0);
     const formatted = rows.map(r => ({
-      t: r.time_label.replace(/^0/, ""), 
+      t: r.time_label.replace(/^0/, ""),
       v: maxCount > 0 ? Math.round((r.count / maxCount) * 100) : 0,
       rawCount: r.count
     }));
@@ -914,7 +917,7 @@ app.post("/api/superadmin/users", async (req, res) => {
   const cleanName = String(name).trim();
   const cleanEmail = String(email).trim().toLowerCase();
   const selectedOffice = String(office).toLowerCase().trim().replace(/[^a-z]/g, "");
-  
+
   const dynamicOfficePrefix = selectedOffice === "none" ? "STU" : selectedOffice.toUpperCase();
   const cleanAdminId = `${dynamicOfficePrefix}-${String(adminId).trim().toUpperCase().replace(/^(HSU|SRAU|MISU|BAU)-/g, "")}`;
 
@@ -953,7 +956,7 @@ app.put("/api/superadmin/users/:id/role", async (req, res) => {
 
   const rawRole = String(role).toLowerCase().trim();
   const isRevoked = rawRole === "student" || rawRole === "none";
-  
+
   // FIXED: Maps composite frontend strings into native schema validation tokens to satisfy column ENUM requirements
   const targetEnumRole = isRevoked ? "student" : "admin";
 
@@ -967,7 +970,7 @@ app.put("/api/superadmin/users/:id/role", async (req, res) => {
 
     const currentId = String(users[0].student_id_number || "");
     const cleanRawId = currentId.replace(/^(HSU|SRAU|MISU|BAU|STU)-/i, "");
-    
+
     let nextOfficePrefix = "STU";
     if (!isRevoked) {
       nextOfficePrefix = rawRole.split("-")[0].toUpperCase();
