@@ -138,7 +138,7 @@ def verify_document(
     names: str = Form(...),
     file: UploadFile = File(...),
 ):
-    if expected not in ("valid_id", "authorization letter"):
+    if expected not in ("valid_id", "authorization_letter"):
         raise HTTPException(
             status_code=400, detail="expected must be valid_id or authorization letter"
         )
