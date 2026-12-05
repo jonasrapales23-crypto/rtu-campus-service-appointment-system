@@ -67,7 +67,7 @@ export default function VerifyDocument() {
 
       <main className="login-main" style={{ padding: "40px 20px" }}>
         <section className="login-card" style={{ maxWidth: "600px", width: "100%" }}>
-          <h1 id="login-heading">🤖 AI Document Verifier</h1>
+          <h1 id="login-heading"> AI Document Verifier</h1>
           <p className="muted" style={{ marginBottom: "20px", fontSize: "14px", color: "#6b7280" }}>
             Optical character recognition and layout classification analysis engine.
           </p>
