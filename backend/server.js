@@ -754,14 +754,17 @@ app.put("/api/slots/:officeCode", async (req, res) => {
 app.post("/api/superadmin/users", async (req, res) => {
   const { name, email, password, office, adminId } = req.body;
   if (!name || !email || !password || !office || !adminId) {
-    return res.status(400).json({ error: "All profile configuration inputs are required." });
+    return res.status(400).json({ error: "All profile configuration inputs are required to create a staff record." });
   }
 
   const cleanName = String(name).trim();
   const cleanEmail = String(email).trim().toLowerCase();
-  const cleanAdminId = String(adminId).trim();
-  const selectedOffice = String(office || "").toLowerCase().trim().replace(/[^a-z]/g, "");  
-  // FIXED: Maps tracking metadata inside the email or username lookup strings, setting the role explicitly to 'admin' to bypass ENUM drops
+  const selectedOffice = String(office).toLowerCase().trim().replace(/[^a-z]/g, "");
+  
+  //  FIXED: Programmatically attaches the office prefix directly to the ID string to ensure dynamic matching compatibility
+  const dynamicOfficePrefix = selectedOffice === "none" ? "STU" : selectedOffice.toUpperCase();
+  const cleanAdminId = `${dynamicOfficePrefix}-${String(adminId).trim().toUpperCase().replace(/^(HSU|SRAU|MISU|BAU)-/g, "")}`;
+
   let calculatedRole = "student";
   if (["hsu", "srau", "misu", "bau"].includes(selectedOffice)) {
     calculatedRole = "admin";
@@ -778,7 +781,7 @@ app.post("/api/superadmin/users", async (req, res) => {
 
     const encryptedAdminPassword = hashPasswordNative(password);
 
-    // FIXED: Maps fields to match table architecture order: student_id_number, name, email, role, password
+    // Writes valid properties matching column configurations safely
     const [result] = await db.query(
       "INSERT INTO users (student_id_number, name, email, role, password) VALUES (?, ?, ?, ?, ?)",
       [cleanAdminId, cleanName, cleanEmail, calculatedRole, encryptedAdminPassword]
@@ -786,7 +789,7 @@ app.post("/api/superadmin/users", async (req, res) => {
 
     await db.query(
       'INSERT INTO audit_logs (action, details, ip_address) VALUES ("CREATE_ADMIN_ACCOUNT", ?, ?)',
-      [`SuperAdmin created fresh administrative profile for: ${cleanName} (${selectedOffice.toUpperCase()})`, req.ip]
+      [`SuperAdmin created fresh ${dynamicOfficePrefix} clearance profile for: ${cleanName} (ID: ${cleanAdminId})`, req.ip]
     );
 
     await db.query("COMMIT");
@@ -802,15 +805,58 @@ app.put("/api/superadmin/users/:id/role", async (req, res) => {
   const { role } = req.body;
   if (!role) return res.status(400).json({ error: "Role parameter field input is required." });
 
+  const rawRole = String(role).toLowerCase().trim();
+  const isRevoked = rawRole === "student" || rawRole === "none";
+  
+  // Normalizes string to database ENUM options
+  const targetEnumRole = isRevoked ? "student" : "admin";
+
   try {
     await db.query("START TRANSACTION");
-    //  FIXED: Stores role parameter updates natively to ensure structural consistency
-    await db.query("UPDATE users SET role = ? WHERE id = ?", [String(role).trim().toLowerCase(), id]);
-    await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_USER_ROLE", ?, ?)', [`SuperAdmin updated role metadata for User ID #${id} to: ${role}`, req.ip]);
+
+    // Pulls the active profile data to safely read and adjust prefix characters
+    const [users] = await db.query("SELECT student_id_number, name FROM users WHERE id = ?", [id]);
+    if (!users || users.length === 0) {
+      await db.query("ROLLBACK");
+      return res.status(404).json({ error: "Target profile account not found." });
+    }
+
+    const currentId = String(users[0].student_id_number || "");
+    const cleanRawId = currentId.replace(/^(HSU|SRAU|MISU|BAU|STU)-/i, "");
+    
+    // Attaches the new workspace prefix dynamically onto the identification string
+    let nextOfficePrefix = "STU";
+    if (!isRevoked) {
+      nextOfficePrefix = rawRole.split("-")[0].toUpperCase();
+    }
+    const finalAlignedId = `${nextOfficePrefix}-${cleanRawId}`;
+
+    // Updates both fields simultaneously to maintain absolute integrity
+    await db.query(
+      "UPDATE users SET role = ?, student_id_number = ? WHERE id = ?", 
+      [targetEnumRole, finalAlignedId, id]
+    );
+
+    await db.query(
+      'INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_USER_ROLE", ?, ?)',
+      [`SuperAdmin updated access clearances for ${users[0].name} to: ${rawRole.toUpperCase()} (ID: ${finalAlignedId})`, req.ip]
+    );
+
     await db.query("COMMIT");
     res.json({ success: true });
   } catch (err) {
     await db.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/superadmin/users", async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT id, name, email, role, student_id_number, DATE_FORMAT(created_at, '%Y-%m-%d') AS joined FROM users ORDER BY name ASC"
+    );
+    res.json(rows);
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
