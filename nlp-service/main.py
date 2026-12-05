@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from doc_check import check_document
 from email_check import check_email
-from email_otp import generate_and_send_otp, verify_otp
+from email_otp import EmailDeliveryError, generate_and_send_otp, verify_otp
 from forecast import make_forecast
 
 app = FastAPI(title="RTU-CCSAS NLP Service")
@@ -93,7 +93,17 @@ def send_verification_endpoint(payload: EmailQuery):
             },
         )
 
-    otp_info = generate_and_send_otp(result["email"], payload.first_name)
+    try:
+        otp_info = generate_and_send_otp(result["email"], payload.first_name)
+    except EmailDeliveryError:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "message": "Unable to send verification email right now. Please try again shortly.",
+                "validation": result,
+            },
+        )
+
     return {
         "validation": result,
         "otp": otp_info,
