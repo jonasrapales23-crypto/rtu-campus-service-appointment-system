@@ -398,33 +398,131 @@ export default function BauAdmin() {
                         <td><b>{s.name}</b></td>
                         <td><button type="button" className={`misu-toggle ${s.available ? "on" : ""}`} onClick={() => setProducts(old => old.map((x, j) => i === j ? { ...x, available: !x.available } : x))}>{s.available ? "Active" : "Off"}</button></td>
                         <td>₱<input className="misu-inline" type="text" value={s.fee} style={{ width: "80px", textAlign: "right" }} onChange={(e) => handleFeeChange(i, e.target.value)} onBlur={() => handleFeeBlur(i)} /></td>
-                        <td>{(s.name === "Books" || s.name === "Uniforms") ? <button className="misu-btn small" type="button" onClick={async () => { const id = s.name === "Books" ? 10 : 11; if (modal?.type === `show-${s.name.toLowerCase()}`) setModal(null); else { const list = await fetchSubServices(id); setModal({ type: `show-${s.name.toLowerCase()}`, serviceId: id, items: list }); } }}>{modal?.type === `show-${s.name.toLowerCase()}` ? "Hide" : "Expand ↓"}</button> : <span className="muted">—</span>}</td>
+                       <td>
+  {(s.name === "Books" || s.name === "Uniforms") ? (
+    <button 
+      className="misu-btn small" 
+      type="button" 
+      onClick={async () => { 
+        const id = s.name === "Books" ? 10 : 11; 
+        if (modal?.type === `show-${s.name.toLowerCase()}`) {
+          setModal(null); 
+        } else { 
+          const list = await fetchSubServices(id); 
+          const unifiedList = Array.isArray(list) ? list.map(item => ({
+            id: item.id,
+            service_id: item.service_id || id,
+            name: item.sub_service_name || item.name || "",
+            sub_service_name: item.sub_service_name || item.name || "",
+            fee: !isNaN(parseFloat(item.fee_amount ?? item.fee)) ? parseFloat(item.fee_amount ?? item.fee).toFixed(2) : "0.00",
+            available: item.available ?? (item.is_available === 1 || item.is_available === true)
+          })) : [];
+          setModal({ type: `show-${s.name.toLowerCase()}`, serviceId: id, items: unifiedList }); 
+        } 
+      }}
+    >
+      {modal?.type === `show-${s.name.toLowerCase()}` ? "Hide" : "Expand ↓"}
+    </button>
+  ) : (
+    <span className="muted">—</span>
+  )}
+</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </section>
-            {modal && (modal.type === "show-books" || modal.type === "show-uniforms") && (
+                        {modal && (modal.type === "show-books" || modal.type === "show-uniforms") && (
               <section className="misu-panel" style={{ marginTop: "20px", borderLeft: "4px solid #2442c5", paddingLeft: "20px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "15px" }}>
                   <h3>Specific Sub-Items Configuration Matrix</h3>
                   <button className="misu-btn" type="button" style={{ background: "#10b981" }} onClick={async () => { setIsSaving(true); await updateBatchSubServices(modal.items, "BAU Head Staff"); setNotice("Inventory Options Updated."); setIsSaving(false); setModal(null); }}>Save Sub-Item Changes</button>
                 </div>
-                <div className="misu-table-wrap" style={{ maxHeight: "350px", overflowY: "auto" }}>
+                <div className="misu-table-wrap" style={{ maxHeight: "350px", overflowY: "auto", marginBottom: "15px" }}>
                   <table className="misu-table">
                     <thead><tr><th>Variant Details</th><th>Status</th><th>Price</th></tr></thead>
-                    <tbody>
+                                          <tbody>
                       {modal.items.map((subItem, subIdx) => (
-                        <tr key={subItem.id}>
-                          <td><b>{subItem.name}</b></td>
-                          <td><button type="button" className={`misu-toggle ${subItem.available ? "on" : ""}`} onClick={() => { const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, available: !b.available } : b); setModal({ ...modal, items: updated }); }}>{subItem.available ? "Available" : "Disabled"}</button></td>
-                          <td>₱<input className="misu-inline" type="text" value={subItem.fee} style={{ width: "80px", textAlign: "right" }} onChange={(e) => { const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, fee: e.target.value.replace(/[^0-9.]/g, "") } : b); setModal({ ...modal, items: updated }); }} /></td>
+                        <tr key={`bau-sub-row-${subItem.id || 'new'}-${subIdx}-${subItem.name || subItem.sub_service_name}`}>
+                          <td><b>{subItem.name || subItem.sub_service_name}</b></td>
+                          <td>
+                            <button type="button" className={`misu-toggle ${subItem.available ? "on" : ""}`} onClick={() => { const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, available: !b.available } : b); setModal({ ...modal, items: updated }); }}>
+                              {subItem.available ? "Available" : "Disabled"}
+                            </button>
+                          </td>
+                          <td>
+                            ₱<input 
+  className="misu-inline" 
+  type="text" 
+  value={subItem.fee} 
+  style={{ width: "80px", textAlign: "right" }} 
+  onChange={(e) => { 
+    let cleanVal = e.target.value.replace(/[^0-9.]/g, "");
+    const parts = cleanVal.split(".");
+    if (parts.length > 2) cleanVal = `${parts[0]}.${parts[1]}`;
+    const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, fee: cleanVal } : b); 
+    setModal({ ...modal, items: updated }); 
+  }}
+  onBlur={() => {
+    const parsed = parseFloat(subItem.fee);
+    const updated = modal.items.map((b, bIdx) => subIdx === bIdx ? { ...b, fee: !isNaN(parsed) ? parsed.toFixed(2) : "0.00" } : b);
+    setModal({ ...modal, items: updated });
+  }}
+/>
+
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+
+                <div className="bau-add-item-form" style={{ display: "flex", gap: "10px", alignItems: "center", background: "#f8fafc", padding: "12px", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                  <input type="text" id="newSubItemName" placeholder="Enter new item details (e.g., 6617 — Treasury Management)" style={{ flex: 1, padding: "6px 12px", border: "1px solid #cbd5e1", borderRadius: "4px" }} />
+                  <input 
+  type="text" 
+  id="newSubItemFee" 
+  placeholder="0.00" 
+  style={{ width: "80px", padding: "6px 12px", border: "1px solid #cbd5e1", borderRadius: "4px", textAlign: "right" }}
+  onChange={(e) => {
+    let cleanVal = e.target.value.replace(/[^0-9.]/g, "");
+    const parts = cleanVal.split(".");
+    if (parts.length > 2) cleanVal = `${parts[0]}.${parts[1]}`;
+    e.target.value = cleanVal;
+  }}
+/>
+
+                  <button 
+                    type="button" 
+                    className="misu-btn" 
+                    style={{ padding: "6px 16px", background: "#2442c5", whiteSpace: "nowrap" }}
+                    onClick={() => {
+                      const nameEl = document.getElementById("newSubItemName");
+                      const feeEl = document.getElementById("newSubItemFee");
+                      if (!nameEl?.value.trim()) return;
+                      
+                      const parsedFee = parseFloat(feeEl?.value);
+                      const standardizedFee = !isNaN(parsedFee) ? parsedFee.toFixed(2) : "0.00";
+                      
+                      const newItem = {
+                        id: null,
+                        service_id: modal.serviceId,
+                        name: nameEl.value.trim(),
+                        sub_service_name: nameEl.value.trim(),
+                        fee: standardizedFee,
+                        available: true
+                      };
+                      
+                      setModal({ ...modal, items: [...modal.items, newItem] });
+                      nameEl.value = "";
+                      if (feeEl) feeEl.value = "";
+                    }}
+                  >
+                    + Add to List
+                  </button>
+                </div>
+
               </section>
             )}
           </>

@@ -556,7 +556,21 @@ app.put("/api/admin/sub-services/batch", async (req, res) => {
   try {
     await db.query("START TRANSACTION");
     for (let item of req.body.items) { 
-      await db.query("UPDATE sub_services SET fee_amount = ?, is_available = ? WHERE id = ?", [parseFloat(item.fee) || 0, item.available ? 1 : 0, item.id]); 
+      const price = parseFloat(item.fee) || 0;
+      const status = item.available ? 1 : 0;
+      const itemName = item.sub_service_name || item.name;
+
+      if (!item.id || item.id === null) {
+        await db.query(
+          "INSERT INTO sub_services (service_id, sub_service_name, fee_amount, is_available) VALUES (?, ?, ?, ?)",
+          [item.service_id, itemName, price, status]
+        );
+      } else {
+        await db.query(
+          "UPDATE sub_services SET fee_amount = ?, is_available = ? WHERE id = ?", 
+          [price, status, item.id]
+        ); 
+      }
     }
     await db.query("COMMIT"); 
     res.json({ success: true });
@@ -565,6 +579,7 @@ app.put("/api/admin/sub-services/batch", async (req, res) => {
     res.status(500).json({ error: e.message }); 
   }
 });
+
 
 // SUPERADMIN BATCH UPDATE MASTER SERVICES FEES IN REAL TIME
 app.put("/api/superadmin/services/batch", async (req, res) => {
