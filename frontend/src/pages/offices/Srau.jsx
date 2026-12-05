@@ -26,16 +26,11 @@ function addWorkingDays(date, count) {
 }
 
 function formatDate(date) {
-  return date.toLocaleDateString("en-US", {
-    weekday: "long", month: "long", day: "numeric", year: "numeric",
-  });
+  return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
 function getDateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function UploadBox({ title, note, file, onChange }) {
@@ -50,16 +45,12 @@ function UploadBox({ title, note, file, onChange }) {
   );
 }
 function Calendar({ selectedDate, onSelectDate, earliestPickup }) {
-  const [visibleMonth, setVisibleMonth] = useState(
-    () => new Date(earliestPickup.getFullYear(), earliestPickup.getMonth(), 1)
-  );
-
-  const year = visibleMonth.getFullYear();
+  const [visibleMonth, setVisibleMonth] = useState(() => new Date(earliestPickup.getFullYear(), earliestPickup.getMonth(), 1));
+  const year = visibleMonth.getFullYear(); 
   const month = visibleMonth.getMonth();
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const days = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
-
   const minimumMonth = new Date(earliestPickup.getFullYear(), earliestPickup.getMonth(), 1);
 
   return (
@@ -70,17 +61,15 @@ function Calendar({ selectedDate, onSelectDate, earliestPickup }) {
         <button type="button" onClick={() => setVisibleMonth(new Date(year, month + 1, 1))}>›</button>
       </div>
       <div className="hsu-weekdays">
-        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
+        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`srau-wd-${day}-${index}`}>{day}</span>)}
       </div>
       <div className="hsu-calendar-days">
         {days.map((day, index) => {
-          if (!day) return <span key={`empty-${index}`} />;
-          const date = new Date(year, month, day);
-          date.setHours(0, 0, 0, 0);
-          const disabled = date < earliestPickup;
-          const selected = getDateKey(date) === getDateKey(selectedDate);
+          if (!day) return <span key={`srau-empty-day-${index}`} />;
+          const date = new Date(year, month, day); date.setHours(0, 0, 0, 0);
+          const disabled = date < earliestPickup || date.getDay() === 0 || date.getDay() === 6;
           return (
-            <button key={day} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>
+            <button key={`srau-active-day-${day}`} type="button" disabled={disabled} className={getDateKey(date) === getDateKey(selectedDate) ? "selected" : ""} onClick={() => onSelectDate(date)}>
               {day}
             </button>
           );
@@ -92,54 +81,48 @@ function Calendar({ selectedDate, onSelectDate, earliestPickup }) {
 
 function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointmentsRows, timeSlots }) {
   const selectedDateKey = getDateKey(selectedDate);
-  const selectedDateLabel = formatDate(selectedDate);
-
   return (
     <div className="hsu-time-column">
-      <h3>{selectedDateLabel}</h3>
+      <h3>{formatDate(selectedDate)}</h3>
       <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
-        {timeSlots.map((slot) => {
-          const currentSlotTimeLabel = slot.time;
-          
-          const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => 
-            r.date === selectedDateKey &&
-            String(r.time || r.time_slot || "").trim().toUpperCase().replace(/\s+/g, " ") === currentSlotTimeLabel.trim().toUpperCase().replace(/\s+/g, " ") &&
-            !["Cancelled", "cancelled"].includes(r.status)
-          ).length : 0;
+                {timeSlots.map((slot) => {
+          const lbl = slot.time;
+          const booked = appointmentsRows ? appointmentsRows.filter(r => {
+            const cleanRowDate = String(r.date || r.appointment_date || "").split("T")[0].trim();
+            if (cleanRowDate !== selectedDateKey) return false;
+            if (["Cancelled", "cancelled"].includes(r.status)) return false;
 
-          const balanceRemaining = Math.max(0, slot.capacity - activeBookingsCount);
-          const isClosedFlag = slot.closed === 1 || slot.closed === true;
-          const isFull = balanceRemaining === 0 || isClosedFlag;
+            const getMinutes = (tStr) => {
+              const clean = String(tStr || "").trim().toUpperCase();
+              const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+              if (!match) return 0;
+              let h = parseInt(match[1]);
+              const m = parseInt(match[2]);
+              const ampm = match[3];
+              if (ampm === "PM" && h < 12) h += 12;
+              if (!ampm && h === 4) h = 16; 
+              return h * 60 + m;
+            };
+
+            return getMinutes(r.time || r.time_slot) === getMinutes(lbl);
+          }).length : 0;
+
+          const remaining = Math.max(0, slot.capacity - booked); const closed = slot.closed === 1 || slot.closed === true; const full = remaining === 0 || closed;
 
           return (
-            <button 
-              key={currentSlotTimeLabel} 
-              type="button" 
-              disabled={isFull} 
-              className={`${selectedTime === currentSlotTimeLabel ? "selected" : ""} ${isFull ? "slot-full-disabled" : ""}`} 
-              onClick={() => onSelectTime(currentSlotTimeLabel)}
-              style={isFull ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}
-            >
-              {currentSlotTimeLabel}
-              {isClosedFlag ? (
-                <span style={{ color: "#6b7280", fontSize: "11px" }}> · Closed</span>
-              ) : isFull ? (
-                <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
-              ) : (
-                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} left</span>
-              )}
+            <button key={`srau-slot-${lbl}`} type="button" disabled={full} className={`${selectedTime === lbl ? "selected" : ""} ${full ? "slot-full-disabled" : ""}`} onClick={() => onSelectTime(lbl)} style={full ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}>
+              {lbl} {closed ? <span> · Closed</span> : full ? <span style={{ color: "#dc2626", fontWeight: "700" }}> · Full</span> : <span style={{ color: "#059669" }}> · {remaining} slots</span>}
             </button>
           );
         })}
       </div>
-      {!selectedTime && <p className="hsu-selection-hint">Please select an appointment time.</p>}
     </div>
   );
 }
 export default function Srau() {
   const [step, setStep] = useState("services");
   const [service, setService] = useState(servicesList[0]);
-  const [torLevel, setTorLevel] = useState("College");
+  const [torLevel, setTorLevel] = useState("Undergraduate");
   const [liveTorLevels, setLiveTorLevels] = useState([]);
   const [allBaseServices, setAllBaseServices] = useState([]);
   const [stampFee, setStampFee] = useState(30.00);
@@ -153,22 +136,23 @@ export default function Srau() {
 
   const [appointmentsRows, setAppointmentsRows] = useState([]);
   const [timeSlots, setTimeSlots] = useState([]);
+  const [message, setMessage] = useState("");
 
-  const today = useMemo(() => {
-    const d = new Date(); d.setHours(0, 0, 0, 0); return d;
-  }, []);
-
+  const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const earliestPickup = useMemo(() => addWorkingDays(today, 5), [today]);
   const [selectedDate, setSelectedDate] = useState(() => addWorkingDays(new Date(), 5));
   const [selectedTime, setSelectedTime] = useState("");
-  const [message, setMessage] = useState("");
 
   useEffect(() => {
     fetch("http://localhost:5000/api/admin/services/4/sub-services")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
-          setLiveTorLevels(data.filter((item) => item.available === 1 || item.available === true));
+          const activeRows = data.filter((item) => item.available === 1 || item.available === true);
+          setLiveTorLevels(activeRows);
+          if (activeRows.length > 0) {
+            setTorLevel(activeRows[0].name);
+          }
         }
       })
       .catch((err) => console.error("Database SRAU sub-services load error:", err));
@@ -204,15 +188,14 @@ export default function Srau() {
 
   const calculatedFee = useMemo(() => {
     if (service.id === "tor") {
-      const currentLevelMatch = liveTorLevels.find(l => l.name.toLowerCase().includes(torLevel.toLowerCase()));
-      const documentBasePrice = currentLevelMatch ? parseFloat(currentLevelMatch.fee) : 150.00;
+      const match = liveTorLevels.find(l => String(l.name).trim() === String(torLevel).trim());
+      const documentBasePrice = match ? parseFloat(match.fee) : 150.00;
       return documentBasePrice + stampFee;
     } else {
       const matchedRow = allBaseServices.find(s => String(s.service_name).toLowerCase().trim() === String(service.title).toLowerCase().trim());
       return matchedRow ? parseFloat(matchedRow.fee_text || matchedRow.fee) : 150.00;
     }
   }, [service, torLevel, liveTorLevels, allBaseServices, stampFee]);
-
   function chooseService(item) {
     setService(item);
     setStep("booking");
@@ -256,8 +239,21 @@ export default function Srau() {
     }
 
     try {
-      setMessage("Connecting to backend database...");
+      setMessage("Verifying office slot capacity...");
       const formattedDateString = getDateKey(selectedDate);
+      
+      const countRes = await fetch(`http://localhost:5000/api/appointments/count?officeCode=SRAU&date=${formattedDateString}&time=${encodeURIComponent(selectedTime)}`);
+      const countData = await countRes.json();
+      
+      const currentSlotConfig = timeSlots.find(s => String(s.time).toLowerCase().trim() === String(selectedTime).toLowerCase().trim());
+      const maxCapacityAllowed = currentSlotConfig ? currentSlotConfig.capacity : 12;
+
+      if (countData.count >= maxCapacityAllowed) {
+        setMessage("This specific time slot has reached full capacity. Please select an alternative pickup schedule.");
+        return;
+      }
+
+      setMessage("Connecting to backend database...");
       const absoluteTotalPriceText = String(calculatedFee.toFixed(2));
       const targetServiceText = service.id === "tor" ? `Transcript of Records (${torLevel})` : service.title;
 
@@ -282,7 +278,7 @@ export default function Srau() {
   function startOver() {
     setStep("services");
     setService(servicesList[0]);
-    setTorLevel("College");
+    setTorLevel("Undergraduate");
     setValidId(null);
     setRequiredDocument(null);
     setClaimant("");
@@ -294,6 +290,7 @@ export default function Srau() {
     setMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
   return (
     <div className="site-shell">
       <Navbar />
@@ -338,7 +335,6 @@ export default function Srau() {
             </section>
           </>
         )}
-
         {step === "booking" && (
           <>
             <div className="hsu-step-heading">
@@ -355,24 +351,21 @@ export default function Srau() {
 
                 {service.id === "tor" && (
                   <label className="hsu-form-field">
-                    <span>Academic Level *</span>
+                    <span>Academic Program Track *</span>
                     <select
                       className="srau-level-select"
                       value={torLevel}
                       onChange={(event) => setTorLevel(event.target.value)}
                     >
                       {liveTorLevels.length > 0 ? (
-                        liveTorLevels.map((lvl) => {
-                          const levelTitle = lvl.name.includes("(") 
-                            ? lvl.name.substring(lvl.name.indexOf("(") + 1, lvl.name.indexOf(")"))
-                            : lvl.name;
-                          return <option key={lvl.id} value={levelTitle}>{levelTitle}</option>;
-                        })
+                        liveTorLevels.map((lvl) => (
+                          <option key={lvl.id} value={lvl.name}>{lvl.name}</option>
+                        ))
                       ) : (
                         <>
-                          <option value="College">College</option>
-                          <option value="Master's">Master's</option>
-                          <option value="Doctor's">Doctor's</option>
+                          <option value="Undergraduate">Undergraduate</option>
+                          <option value="Graduate (Master's)">Graduate (Master's)</option>
+                          <option value="Doctoral (PhD)">Doctoral (PhD)</option>
                         </>
                       )}
                     </select>
@@ -383,7 +376,7 @@ export default function Srau() {
                   <strong>Fee Configured:</strong>{" "}
                   {service.id === "tor" ? (
                     (() => {
-                      const match = liveTorLevels.find(l => l.name.toLowerCase().includes(torLevel.toLowerCase()));
+                      const match = liveTorLevels.find(l => String(l.name).trim() === String(torLevel).trim());
                       const docBase = match ? parseFloat(match.fee) : 150.00;
                       return `₱${docBase.toFixed(2)} (Document Fee) + ₱${stampFee.toFixed(2)} (Stamp) = ₱${calculatedFee.toFixed(2)}`;
                     })()
@@ -406,6 +399,7 @@ export default function Srau() {
                   <UploadBox title="Required document *" note="Upload the document required by the office" file={requiredDocument} onChange={(e) => setRequiredDocument(e.target.files?.[0] || null)} />
                 </div>
               </section>
+
               <section className="hsu-panel">
                 <div className="hsu-panel-heading">
                   <h2>3 · Who will claim the document?</h2>

@@ -47,7 +47,12 @@ function formatAppointment(item) {
   if (!cleanService || cleanService === "Books" || cleanService === "General Service" || cleanService === "Campus Service") {
     cleanService = cachedService || (activeOffice === "HSU" ? "Medical Assessment (Freshmen)" : activeOffice === "SRAU" ? "Transcript of Records" : "Books");
   }
+ const isUniformSelectionText = String(cleanService).toLowerCase().includes("polo:") || String(cleanService).toLowerCase().includes("blouse:") || String(cleanService).toLowerCase().includes("pants:");
 
+  if (!isUniformSelectionText && (!cleanService || cleanService === "Books" || cleanService === "General Service" || cleanService === "Campus Service")) {
+    cleanService = cachedService || (activeOffice === "HSU" ? "Medical Assessment (Freshmen)" : activeOffice === "SRAU" ? "Transcript of Records" : "Books");
+  }
+  
   const serviceCodes = {
     "Medical Assessment (Freshmen)": "MAF", "Medical Assessment for Freshmen": "MAF",
     "Dental Examination (Freshmen)": "DEF", "Dental Examination for Freshmen": "DEF",
@@ -155,16 +160,20 @@ export async function createAppointment(payload) {
 
   // Explicit payload building that completely seals off admin keys from entering the request body
   const alignedPayload = {
-    officeCode: payload.officeCode,
-    service: payload.service,
-    date: payload.date,
-    time: payload.time || payload.time_slot,
-    feeText: payload.feeText || "0.00",
-    studentNumber: cleanStudentNum,
-    profileName: cleanProfileName,
-    studentProgram: cleanStudentNum,
-    studentName: cleanProfileName
-  };
+  officeCode: payload.officeCode,
+  service: payload.service,
+  date: payload.date,
+  time: payload.time || payload.time_slot,
+  feeText: payload.feeText || "0.00",
+
+  // BAU item details (book code, uniform selections, sizes, etc.)
+  details: payload.details || null,
+
+  studentNumber: cleanStudentNum,
+  profileName: cleanProfileName,
+  studentProgram: cleanStudentNum,
+  studentName: cleanProfileName
+};
 
   const response = await fetch(`${BACKEND_URL}/appointments`, {
     method: "POST",
@@ -205,17 +214,21 @@ export async function fetchAdminAppointments(officeCode) {
     if (!Array.isArray(data)) return [];
 
     return data.map((row) => ({
-      dbId: row.id || row.dbId,
-      id: row.controlNumber || String(row.id),
-      student: row.student || "Juan Dela Cruz",
-      number: row.number || "2023-00123",
-      program: row.program || "BSIT",
-      product: row.product || row.service,
-      date: row.date,
-      time: row.time || "09:00 AM",
-      type: row.type || "Booked",
-      status: row.status || "Submitted"
-    }));
+  dbId: row.id || row.dbId,
+  id: row.controlNumber || String(row.id),
+  student: row.student || "Juan Dela Cruz",
+  number: row.number || "2023-00123",
+  program: row.program || "BSIT",
+  product: row.product || row.service,
+
+  // Preserve BAU details returned by the backend
+  details: row.details || null,
+
+  date: row.date,
+  time: row.time || "09:00 AM",
+  type: row.type || "Booked",
+  status: row.status || "Submitted"
+}));
   } catch (err) {
     console.error("Admin dataset lookup failure:", err);
     return [];
@@ -283,15 +296,28 @@ export async function fetchAuditLogs() {
   try {
     const response = await fetch(`${BACKEND_URL}/admin/audit-logs`);
     const data = await response.json();
+
     if (!response.ok || !Array.isArray(data)) return [];
-    
+
     return data.map((log) => {
-      const dateObj = log.created_at ? new Date(log.created_at) : new Date();
-      const timeStr = dateObj.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const dateObj = log.created_at
+        ? new Date(log.created_at)
+        : new Date();
+
+      const dateKey = [
+        dateObj.getFullYear(),
+        String(dateObj.getMonth() + 1).padStart(2, "0"),
+        String(dateObj.getDate()).padStart(2, "0"),
+      ].join("-");
+
       return {
-        time: timeStr,
+        date: dateKey,
+        time: dateObj.toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
         user: log.user || "System",
-        action: log.details || log.action,
+        action: log.details || log.action || "Activity recorded",
       };
     });
   } catch (err) {

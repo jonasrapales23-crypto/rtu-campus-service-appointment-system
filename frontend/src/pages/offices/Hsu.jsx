@@ -36,17 +36,23 @@ function Calendar({ selectedDate, onSelectDate }) {
       <div className="hsu-weekdays">
         {["S", "M", "T", "W", "T", "F", "S"].map((day, i) => <span key={`weekday-${day}-${i}`}>{day}</span>)}
       </div>
-      <div className="hsu-calendar-days">
-        {days.map((day, i) => {
-          if (day === null) return <span key={`empty-cell-${i}`} />;
-          const date = new Date(year, month, day); const disabled = date < today;
+           <div className="hsu-calendar-days">
+        {days.map((day, index) => {
+          if (day === null) return <span key={`hsu-empty-cell-${index}`} />;
+          const date = new Date(year, month, day); 
+          date.setHours(0, 0, 0, 0);
+          
+          const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+          const disabled = date < today || isWeekend;
+          
           return (
-            <button key={`active-day-${day}`} type="button" disabled={disabled} className={getDateKey(date) === getDateKey(selectedDate) ? "selected" : ""} onClick={() => onSelectDate(date)}>
+            <button key={`hsu-active-day-${day}`} type="button" disabled={disabled} className={getDateKey(date) === getDateKey(selectedDate) ? "selected" : ""} onClick={() => onSelectDate(date)}>
               {day}
             </button>
           );
         })}
       </div>
+
     </div>
   );
 }
@@ -57,15 +63,33 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
     <div className="hsu-time-column">
       <h3>{formatDate(selectedDate)}</h3>
       <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
-        {timeSlots.map((slot) => {
+                {timeSlots.map((slot) => {
           const lbl = slot.time;
-          const booked = appointmentsRows ? appointmentsRows.filter(r => 
-            r.date === selectedDateKey && String(r.time || "").trim().toUpperCase().replace(/\s+/g, " ") === lbl.trim().toUpperCase().replace(/\s+/g, " ") && !["Cancelled", "cancelled"].includes(r.status)
-          ).length : 0;
+          const booked = appointmentsRows ? appointmentsRows.filter(r => {
+            const cleanRowDate = String(r.date || r.appointment_date || "").split("T")[0].trim();
+            if (cleanRowDate !== selectedDateKey) return false;
+            if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+            const getMinutes = (tStr) => {
+              const clean = String(tStr || "").trim().toUpperCase();
+              const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+              if (!match) return 0;
+              let h = parseInt(match[1]);
+              const m = parseInt(match[2]);
+              const ampm = match[3];
+              if (ampm === "PM" && h < 12) h += 12;
+              if (!ampm && h === 4) h = 16; 
+              return h * 60 + m;
+            };
+
+            return getMinutes(r.time || r.time_slot) === getMinutes(lbl);
+          }).length : 0;
+
           const remaining = Math.max(0, slot.capacity - booked); const closed = slot.closed === 1 || slot.closed === true; const full = remaining === 0 || closed;
+
           return (
             <button key={`time-slot-${lbl}`} type="button" disabled={full} className={`${selectedTime === lbl ? "selected" : ""} ${full ? "slot-full-disabled" : ""}`} onClick={() => onSelectTime(lbl)} style={full ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}>
-              {lbl} {closed ? <span> · Closed</span> : full ? <span style={{ color: "#dc2626", fontWeight: "700" }}> · Full</span> : <span style={{ color: "#059669" }}> · {remaining} left</span>}
+              {lbl} {closed ? <span> · Closed</span> : full ? <span style={{ color: "#dc2626", fontWeight: "700" }}> · Full</span> : <span style={{ color: "#059669" }}> · {remaining} slots</span>}
             </button>
           );
         })}
@@ -73,6 +97,7 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
     </div>
   );
 }
+
 export default function Hsu() {
   const [step, setStep] = useState("services"); 
   const [selectedService, setSelectedService] = useState(null);
@@ -83,13 +108,16 @@ export default function Hsu() {
   const [form, setForm] = useState({ phone: "", email: "", comments: "", lastName: "", firstName: "", course: "" });
   const selectedDateLabel = useMemo(() => formatDate(selectedDate), [selectedDate]);
 
-  useEffect(() => {
+   useEffect(() => {
     fetch("http://localhost:5000/api/admin/appointments/HSU")
       .then(res => res.json())
-      .then(data => { if (Array.isArray(data)) setAppointmentsRows(data); });
+      .then(data => { if (Array.isArray(data)) setAppointmentsRows(data); })
+      .catch(err => console.error("Dynamic clinic slot tracker failure:", err));
+      
     fetch("http://localhost:5000/api/slots/HSU")
       .then(res => res.json())
-      .then(data => { if (Array.isArray(data)) setTimeSlots(data); });
+      .then(data => { if (Array.isArray(data)) setTimeSlots(data); })
+      .catch(err => console.error("Database slots load failure:", err));
   }, [selectedDate]);
 
   function chooseService(s) { 
@@ -103,13 +131,25 @@ export default function Hsu() {
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value })); 
   }
 
-  async function confirmAppointment(e) {
+    async function confirmAppointment(e) {
     e.preventDefault(); 
     const activeNo = localStorage.getItem("studentNumber") || ""; 
     const activeName = localStorage.getItem("profileName") || "";
     if (!activeNo || !activeName) { alert("Please log in fresh."); return; }
     if (!selectedTime) { alert("Please select a time slot."); return; }
+    
     try {
+      const countRes = await fetch(`http://localhost:5000/api/appointments/count?officeCode=HSU&date=${getDateKey(selectedDate)}&time=${encodeURIComponent(selectedTime)}`);
+      const countData = await countRes.json();
+      
+      const currentSlotConfig = timeSlots.find(s => String(s.time).toLowerCase().trim() === String(selectedTime).toLowerCase().trim());
+      const maxCapacityAllowed = currentSlotConfig ? currentSlotConfig.capacity : 12;
+
+      if (countData.count >= maxCapacityAllowed) {
+        alert("This specific time slot has reached full capacity. Please select an alternative appointment schedule.");
+        return;
+      }
+
       const app = await createAppointment({
         officeCode: "HSU", service: selectedService.title, date: getDateKey(selectedDate), time: selectedTime,
         studentNumber: activeNo, profileName: activeName, student: { name: activeName, program: activeNo }, feeText: "No payment required"
@@ -117,6 +157,7 @@ export default function Hsu() {
       window.location.href = `/ticket?id=${encodeURIComponent(app.id)}&service=${encodeURIComponent(selectedService.title)}&price=0.00`;
     } catch (err) { alert(err.message); }
   }
+
 
   return (
     <div className="site-shell">

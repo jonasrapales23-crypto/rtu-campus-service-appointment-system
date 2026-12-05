@@ -68,17 +68,24 @@ function Calendar({ selectedDate, onSelectDate }) {
       <div className="hsu-weekdays">
         {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
       </div>
-      <div className="hsu-calendar-days">
+         <div className="hsu-calendar-days">
         {days.map((day, index) => {
-          if (!day) return <span key={`empty-${index}`} />;
-          const date = new Date(year, month, day);
-          const disabled = date < today;
+          if (!day) return <span key={`misu-empty-day-${index}`} />;
+          const date = new Date(year, month, day); 
+          date.setHours(0, 0, 0, 0);
+          
+          const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+          const disabled = date < today || isWeekend;
           const selected = getDateKey(date) === getDateKey(selectedDate);
+          
           return (
-            <button key={day} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>{day}</button>
+            <button key={`misu-active-day-${day}`} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>
+              {day}
+            </button>
           );
         })}
       </div>
+
     </div>
   );
 }
@@ -91,14 +98,28 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
     <div className="hsu-time-column">
       <h3>{selectedDateLabel}</h3>
       <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
-        {timeSlots.map((slot) => {
+                {timeSlots.map((slot) => {
           const currentSlotTimeLabel = slot.time;
           
-          const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => 
-            r.date === selectedDateKey &&
-            String(r.time || r.time_slot || "").trim().toUpperCase().replace(/\s+/g, " ") === currentSlotTimeLabel.trim().toUpperCase().replace(/\s+/g, " ") &&
-            !["Cancelled", "cancelled"].includes(r.status)
-          ).length : 0;
+          const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => {
+            const cleanRowDate = String(r.date || r.appointment_date || "").split("T")[0].trim();
+            if (cleanRowDate !== selectedDateKey) return false;
+            if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+            const getMinutes = (tStr) => {
+              const clean = String(tStr || "").trim().toUpperCase();
+              const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+              if (!match) return 0;
+              let h = parseInt(match[1]);
+              const m = parseInt(match[2]);
+              const ampm = match[3];
+              if (ampm === "PM" && h < 12) h += 12;
+              if (!ampm && h === 4) h = 16; 
+              return h * 60 + m;
+            };
+
+            return getMinutes(r.time || r.time_slot) === getMinutes(currentSlotTimeLabel);
+          }).length : 0;
 
           const balanceRemaining = Math.max(0, slot.capacity - activeBookingsCount);
           const isClosedFlag = slot.closed === 1 || slot.closed === true;
@@ -111,15 +132,15 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
               disabled={isFull} 
               className={`${selectedTime === currentSlotTimeLabel ? "selected" : ""} ${isFull ? "slot-full-disabled" : ""}`} 
               onClick={() => onSelectTime(currentSlotTimeLabel)}
-              style={isFull ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}
+              style={isFull ? { opacity: 0.5, backgroundColor: "#e2e8f0", color: "#94a3b8", cursor: "not-allowed", border: "1px solid #cbd5e1" } : {}}
             >
               {currentSlotTimeLabel}
               {isClosedFlag ? (
                 <span style={{ color: "#6b7280", fontSize: "11px" }}> · Closed</span>
               ) : isFull ? (
-                <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
+                <span style={{ color: "#94a3b8", fontSize: "11px", fontWeight: "700" }}> · Full</span>
               ) : (
-                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} left</span>
+                <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} slots</span>
               )}
             </button>
           );
@@ -129,6 +150,7 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
     </div>
   );
 }
+
 export default function Misu() {
   const [step, setStep] = useState("services");
   const [selectedService, setSelectedService] = useState(null);
@@ -140,6 +162,7 @@ export default function Misu() {
   const [selectedTime, setSelectedTime] = useState("");
   const [form, setForm] = useState({ requestType: "first-time" });
   const [uploadedFile, setUploadedFile] = useState(null);
+  const [receiptFile, setReceiptFile] = useState(null);
   const [ticketNumber, setTicketNumber] = useState("");
 
   const [appointmentsRows, setAppointmentsRows] = useState([]);
@@ -163,24 +186,23 @@ export default function Misu() {
       ? form.requestType === "replacement" ? "Replacement ID" : "First-time ID"
       : "";
 
-  useEffect(() => {
+   useEffect(() => {
     fetch("http://localhost:5000/api/admin/appointments/MISU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setAppointmentsRows(data); })
       .catch((err) => console.error("Dynamic student slot tracker error:", err));
-  }, [selectedDate]);
-
-  useEffect(() => {
+      
     fetch("http://localhost:5000/api/slots/MISU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setTimeSlots(data); })
       .catch((err) => console.error("Database slots load crash:", err));
-  }, []);
+  }, [selectedDate]);
 
   function chooseService(service) {
     setSelectedService(service);
     setSelectedTime("");
     setUploadedFile(null);
+    setReceiptFile(null);
     setForm({ requestType: "first-time" });
     setStep("booking");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -191,7 +213,7 @@ export default function Misu() {
     setForm((prev) => ({ ...prev, [name]: value }));
   }
 
-  async function confirmAppointment(event) {
+    async function confirmAppointment(event) {
     event.preventDefault();
 
     const activeStudentNumber = localStorage.getItem("studentNumber") || "";
@@ -207,12 +229,28 @@ export default function Misu() {
       return;
     }
 
+    if (selectedService.id === "id" && form.requestType === "replacement" && !receiptFile) {
+      alert("Please upload a copy of your receipt.");
+      return;
+    }
+
     if (!selectedTime) {
       alert("Please select an appointment time.");
       return;
     }
 
-     try {
+    try {
+      const countRes = await fetch(`http://localhost:5000/api/appointments/count?officeCode=MISU&date=${getDateKey(selectedDate)}&time=${encodeURIComponent(selectedTime)}`);
+      const countData = await countRes.json();
+      
+      const currentSlotConfig = timeSlots.find(s => String(s.time).toLowerCase().trim() === String(selectedTime).toLowerCase().trim());
+      const maxCapacityAllowed = currentSlotConfig ? currentSlotConfig.capacity : 12;
+
+      if (countData.count >= maxCapacityAllowed) {
+        alert("This specific time slot has reached full capacity. Please select an alternative pickup schedule.");
+        return;
+      }
+
       const activeServiceString = selectedService.title;
 
       const appointment = await createAppointment({
@@ -232,9 +270,9 @@ export default function Misu() {
       window.location.href = `/ticket?id=${encodeURIComponent(appointment.id)}&service=${encodeURIComponent(activeServiceString)}&price=No%20fee`;
     } catch (err) {
       alert("Server Write Exception: " + err.message);
-
     }      
   }
+
 
   function startOver() {
     setStep("services");
@@ -329,12 +367,42 @@ export default function Misu() {
                 )}
 
                 {needsUpload && (
-                  <div className="misu-upload-field">
-                    <label htmlFor="misuDocument">{uploadTitle} *</label>
-                    <input id="misuDocument" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setUploadedFile(e.target.files?.[0] || null)} required />
-                    {uploadedFile && <p className="misu-file-name">Selected file: {uploadedFile.name}</p>}
-                  </div>
-                )}
+  <>
+    <div className="misu-upload-field">
+      <label htmlFor="misuDocument">{uploadTitle} *</label>
+      <input
+        id="misuDocument"
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png"
+        onChange={(e) => setUploadedFile(e.target.files?.[0] || null)}
+        required
+      />
+      {uploadedFile && (
+        <p className="misu-file-name">
+          Selected file: {uploadedFile.name}
+        </p>
+      )}
+    </div>
+
+    {selectedService.id === "id" && form.requestType === "replacement" && (
+      <div className="misu-upload-field">
+        <label htmlFor="misuReceipt">Upload a copy/photo of your receipt *</label>
+        <input
+          id="misuReceipt"
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png"
+          onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+          required
+        />
+        {receiptFile && (
+          <p className="misu-file-name">
+            Selected file: {receiptFile.name}
+          </p>
+        )}
+      </div>
+    )}
+  </>
+)}
               </section>
 
               <section className="hsu-panel hsu-schedule-panel">

@@ -36,8 +36,6 @@ export default function SrauAdmin() {
   const [modal, setModal] = useState(null);
   const [notice, setNotice] = useState("");
   const [walkIn, setWalkIn] = useState({ student: "", number: "", program: "BSIT", service: seedServices[0].name });
-  
-  // Dynamic Timeframe Range States Tracker
   const [timeframe, setTimeframe] = useState("Weekly");
 
   const { slots, setSlots, dayStatus } = useDailySlots({ rows, selectedDate, officeName: "SRAU" });
@@ -75,33 +73,37 @@ export default function SrauAdmin() {
   useEffect(() => {
     refreshData();
   }, [selectedDate]);
+  const [subServices, setSubServices] = useState([]);
+  const [isSavingSub, setIsSavingSub] = useState(false);
+
+  useEffect(() => {
+    if (section === "Services") {
+      fetch("http://localhost:5000/api/admin/services/4/sub-services")
+        .then((res) => res.json())
+        .then((data) => { if (Array.isArray(data)) setSubServices(data); })
+        .catch((err) => console.error("Failed loading TOR sub-services rows:", err));
+    }
+  }, [section]);
+
   const today = rows.filter(r => r.date === selectedDate);
   const filtered = useMemo(() => rows.filter(r => `${r.id} ${r.student} ${r.number} ${r.service}`.toLowerCase().includes(query.toLowerCase())), [rows, query]);
 
-  // Dynamic Multi-Timeframe Date Arithmetic Evaluation Range
   const reportRows = useMemo(() => {
     const anchorDate = new Date(`${selectedDate}T00:00:00`);
     return rows.filter((r) => {
       const rowDate = new Date(`${r.date}T00:00:00`);
-      if (timeframe === "Daily") {
-        return r.date === selectedDate;
-      }
+      if (timeframe === "Daily") return r.date === selectedDate;
       if (timeframe === "Weekly") {
         const start = new Date(anchorDate);
         start.setDate(start.getDate() - 6);
         return rowDate >= start && rowDate <= anchorDate;
       }
-      if (timeframe === "Monthly") {
-        return rowDate.getMonth() === anchorDate.getMonth() && rowDate.getFullYear() === anchorDate.getFullYear();
-      }
-      if (timeframe === "Yearly") {
-        return rowDate.getFullYear() === anchorDate.getFullYear();
-      }
+      if (timeframe === "Monthly") return rowDate.getMonth() === anchorDate.getMonth() && rowDate.getFullYear() === anchorDate.getFullYear();
+      if (timeframe === "Yearly") return rowDate.getFullYear() === anchorDate.getFullYear();
       return true;
     });
   }, [rows, selectedDate, timeframe]);
 
-  // Case-Insensitive Military to Standard 12-Hour Converter & Analytics Map Engine
   const hours = Array.of(8, 9, 10, 11, 13, 14, 15, 16, 17).map(hour => ({ 
     hour, 
     count: reportRows.filter(r => { 
@@ -116,6 +118,32 @@ export default function SrauAdmin() {
     }).length 
   }));
   const maxHour = Math.max(1, ...hours.map(h => h.count));
+  function handleSubFeeChange(index, value) {
+    let cleanVal = value.replace(/[^0-9.]/g, "");
+    const parts = cleanVal.split(".");
+    if (parts.length > 2) cleanVal = `${parts[0]}.${parts[1]}`;
+    setSubServices((old) => old.map((s, i) => (i === index ? { ...s, fee: cleanVal } : s)));
+  }
+
+  function handleSubFeeBlur(index) {
+    setSubServices((old) =>
+      old.map((s, i) => i === index ? { ...s, fee: !isNaN(parseFloat(s.fee)) ? parseFloat(s.fee).toFixed(2) : "0.00" } : s)
+    );
+  }
+
+  async function handleSaveSubFees() {
+    setIsSavingSub(true); setNotice("");
+    try {
+      const response = await fetch("http://localhost:5000/api/admin/sub-services/batch", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: subServices })
+      });
+      if (!response.ok) throw new Error("Batch matrix synchronization failed.");
+      setNotice("TOR program level pricing tiers synchronized successfully.");
+    } catch (err) { setNotice("Sub-services sync failure: " + err.message); }
+    finally { setIsSavingSub(false); }
+  }
 
   function handleFeeChange(index, value) {
     let cleanVal = value.replace(/[^0-9.]/g, "");
@@ -137,7 +165,7 @@ export default function SrauAdmin() {
         const item = services[i];
         if (item.id) await updateServiceFee(item.id, item.fee, "SRAU Admin");
       }
-      setNotice("Registrar service configurations synchronized successfully. Data is now live.");
+      setNotice("Registrar document stamp and core fees synchronized successfully.");
       refreshData();
     } catch (err) { setNotice("Data sync failure: " + err.message); }
     finally { setIsSaving(false); }
@@ -157,7 +185,6 @@ export default function SrauAdmin() {
     setSection("Records");
     setQuery("");
   }
-
   async function addWalkin(e) {
     e.preventDefault();
     const cleanStudentNumber = walkIn.number.trim();
@@ -178,12 +205,23 @@ export default function SrauAdmin() {
         return;
       }
 
-      setNotice("Committing walk-in registration to core database tables...");
+           setNotice("Committing walk-in registration to core database tables...");
+      
+      // FIXED: Forces live standard 12-hour values into your registration queries
+      const activeSystemDateObj = new Date();
+      let hourVal = activeSystemDateObj.getHours();
+      const minuteVal = String(activeSystemDateObj.getMinutes()).padStart(2, "0");
+      const ampmMarker = hourVal >= 12 ? "PM" : "AM";
+      hourVal = hourVal % 12;
+      hourVal = hourVal ? hourVal : 12;
+      const computedSlotTimeString = `${String(hourVal).padStart(2, "0")}:${minuteVal} ${ampmMarker}`;
+
       await createAppointment({
         officeCode: "SRAU",
         service: walkIn.service,
         date: selectedDate,
-        time: "Walk-in",
+        // FIXED: Overwrites the time string field with the calculated clock signature
+        time: computedSlotTimeString,
         student_id_number: cleanStudentNumber,
         studentNumber: cleanStudentNumber,
         name: verifyData.name,
@@ -193,6 +231,7 @@ export default function SrauAdmin() {
         feeText: "0.00",
         type: "Walk-in"
       });
+
 
       setWalkIn({ student: "", number: "", program: "BSIT", service: services[0]?.name || "Transcript of Records" });
       setModal(null);
@@ -208,6 +247,7 @@ export default function SrauAdmin() {
     const a = document.createElement("a"); a.href = url; a.download = `srau-${timeframe.toLowerCase()}-report.csv`; a.click(); URL.revokeObjectURL(url);
     setNotice("Report exported as CSV.");
   }
+
   function table(list, actions = false) {
     return (
       <div className="misu-table-wrap">
@@ -262,16 +302,15 @@ export default function SrauAdmin() {
 
   return (
     <div className="misu-shell rtu-shell srau-shell">
-     <Navbar 
-  accountType="srau-admin" 
-  adminSection={section === "Records" ? "Reports" : section} 
-  onAdminNavigate={item => { 
-    setSection(item); 
-    setNotice(""); 
-    setQuery(""); 
-  }} 
-/>
-
+      <Navbar 
+        accountType="srau-admin" 
+        adminSection={section === "Records" ? "Reports" : section} 
+        onAdminNavigate={item => { 
+          setSection(item); 
+          setNotice(""); 
+          setQuery(""); 
+        }} 
+      />
       
       <main className="misu-main">
         <header className="misu-heading">
@@ -304,13 +343,46 @@ export default function SrauAdmin() {
                   <table className="misu-table">
                     <thead><tr><th>Time</th><th>Booked</th><th>Capacity</th></tr></thead>
                     <tbody>
-                      {slots.map(s => (
-                        <tr key={s.time}>
-                          <td>{s.time}</td>
-                          <td>{s.booked}</td>
-                          <td>{s.closed ? "Closed" : s.capacity}</td>
-                        </tr>
-                      ))}
+                                            {/* FIXED: Calculates dynamic transcript pickup allocations sequentially */}
+                      {slots.map(s => {
+                        const slotBookingsCount = rows.filter(r => {
+                          if (r.date !== selectedDate) return false;
+                          if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+                          const getMinutes = (tStr) => {
+                            const clean = String(tStr || "").trim().toUpperCase();
+                            const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+                            if (!match) return 0;
+                            let h = parseInt(match[1]);
+                            const m = parseInt(match[2]);
+                            const ampm = match[3];
+                            if (ampm === "PM" && h < 12) h += 12;
+                            if (!ampm && h === 4) h = 16; 
+                            return h * 60 + m;
+                          };
+
+                          return getMinutes(r.time || r.time_slot) === getMinutes(s.time);
+                        }).length;
+
+                        const capacityLimit = s.capacity ?? 12;
+                        const dynamicLeftBalance = Math.max(0, capacityLimit - slotBookingsCount);
+
+                        return (
+                          <tr key={s.time}>
+                            <td>{s.time}</td>
+                            <td>{slotBookingsCount}</td>
+                            <td>
+                              {s.closed ? (
+                                <span className="misu-badge">Closed</span>
+                              ) : dynamicLeftBalance === 0 ? (
+                                <span className="misu-badge">Full</span>
+                              ) : (
+                                <span className="misu-badge">{dynamicLeftBalance} / {capacityLimit} left</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -348,38 +420,85 @@ export default function SrauAdmin() {
         )}
 
         {section === "Slots" && <CalendarSlotManagement officeName="SRAU" slots={slots} setSlots={setSlots} selectedDate={selectedDate} setSelectedDate={setSelectedDate} getDayStatus={dayStatus} onNotice={setNotice} />}
-
         {section === "Services" && (
           <section className="misu-panel">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-              <h2 style={{ margin: 0 }}>Services and fees</h2>
-              <button className="misu-btn" type="button" disabled={isSaving} onClick={handleSaveAllFees} style={{ background: "#2442c5", padding: "8px 16px" }}>{isSaving ? "Synchronizing..." : "Save Changes"}</button>
+              <h2 style={{ margin: 0 }}>Registrar Fixed Fees and Stamps</h2>
+              {/* FIXED: Single action trigger fires your two original functions sequentially, was two buttons before */}
+              <button 
+                className="misu-btn" 
+                type="button" 
+                disabled={isSaving || isSavingSub} 
+                onClick={async () => { await handleSaveSubFees(); await handleSaveAllFees(); }} 
+                style={{ background: "#2442c5", padding: "8px 16px" }}
+              >
+                {isSaving || isSavingSub ? "Synchronizing..." : "Save Changes"}
+              </button>
             </div>
+    
+
             <div className="misu-table-wrap">
               <table className="misu-table">
-                <thead><tr><th>Document Service</th><th>Available</th><th>Fee Config</th><th>Requirements</th><th>Processing Time</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Document Service</th>
+                    <th>Available</th>
+                    <th>Fee / Stamp Config</th>
+                    <th>Requirements</th>
+                    <th>Processing Time</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {services.map((s, i) => (
-                    <tr key={s.name}>
-                      <td><b>{s.name}</b></td>
-                      <td><button type="button" className={`misu-toggle ${s.available ? "on" : ""}`} onClick={() => setServices(old => old.map((x, j) => i === j ? { ...x, available: !x.available } : x))}>{s.available ? "On" : "Off"}</button></td>
-                      <td>
-                        <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                          <span style={{ fontWeight: "bold", color: "#14213d", fontSize: "14px" }}>₱</span>
-                          <input className="misu-inline" type="text" placeholder="0.00" value={s.fee} style={{ width: "90px", textAlign: "right" }} onChange={(e) => handleFeeChange(i, e.target.value)} onBlur={() => handleFeeBlur(i)} />
-                        </div>
-                      </td>
-                      <td><input className="misu-inline" value={s.requirements || ""} onChange={e => setServices(old => old.map((x, j) => i === j ? { ...x, requirements: e.target.value } : x))} /></td>
-                      <td><input className="misu-inline" value={s.duration || ""} onChange={e => setServices(old => old.map((x, j) => i === j ? { ...x, duration: e.target.value } : x))} /></td>
-                    </tr>
-                  ))}
+                  {services.map((s, i) => {
+                    const isTorRow = s.id === 4 || String(s.name).toLowerCase().includes("transcript");
+                    return (
+                      <tr key={s.name || i}>
+                        <td>
+                          <b>{s.name}</b>
+                          {isTorRow && (
+                            <div className="srau-inline-dropdown-wrap" style={{ marginTop: "10px", background: "#f8fafc", padding: "10px", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                              <span style={{ fontSize: "12px", fontWeight: "700", color: "#475569", display: "block", marginBottom: "6px" }}>
+                                Configure Individual Academic Track Fees:
+                              </span>
+                              {subServices.map((sub, idx) => (
+                                <div key={sub.id || idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "6px", fontSize: "13px" }}>
+                                  <span style={{ color: "#334155" }}>{sub.name}</span>
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                                    <span style={{ fontWeight: "600", color: "#64748b" }}>₱</span>
+                                    <input 
+                                      className="misu-inline" 
+                                      type="text" 
+                                      value={sub.fee || "0.00"} 
+                                      style={{ width: "80px", textAlign: "right", padding: "2px 4px", fontSize: "12px" }} 
+                                      onChange={(e) => handleSubFeeChange(idx, e.target.value)} 
+                                      onBlur={() => handleSubFeeBlur(idx)} 
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <button type="button" className={`misu-toggle ${s.available ? "on" : ""}`} onClick={() => setServices(old => old.map((x, j) => i === j ? { ...x, available: !x.available } : x))}>
+                            {s.available ? "On" : "Off"}
+                          </button>
+                        </td>
+                        <td>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            <span style={{ fontWeight: "bold", color: "#14213d", fontSize: "14px" }}>₱</span>
+                            <input className="misu-inline" type="text" placeholder="0.00" value={s.fee} style={{ width: "90px", textAlign: "right" }} onChange={(e) => handleFeeChange(i, e.target.value)} onBlur={() => handleFeeBlur(i)} />
+                          </div>
+                          {isTorRow && <small style={{ display: "block", color: "#64748b", marginTop: "4px", fontSize: "11px" }}>(Document Stamp Tax)</small>}
+                        </td>
+                        <td><input className="misu-inline" value={s.requirements || ""} onChange={e => setServices(old => old.map((x, j) => i === j ? { ...x, requirements: e.target.value } : x))} /></td>
+                        <td><input className="misu-inline" value={s.duration || ""} onChange={e => setServices(old => old.map((x, j) => i === j ? { ...x, duration: e.target.value } : x))} /></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-            <p className="muted" style={{ marginTop: "15px" }}>
-              * Note: For the Transcript of Records, the fee configured here acts as the mandatory Document Stamp Fee. 
-              The total amount displayed to students automatically adds this stamp value to the specific program level price (Undergraduate/Graduate).
-            </p>
           </section>
         )}
         {section === "Reports" && (
@@ -394,25 +513,14 @@ export default function SrauAdmin() {
               </button>
             </section>
 
-            {/* SRAU REPORT TIME FILTER BAR */}
             <div className="misu-toolbar bau-report-filter-bar" style={{ marginBottom: "20px", background: "#e8ecf5", padding: "12px", borderRadius: "8px", display: "flex", alignItems: "center", gap: "10px" }}>
               <span style={{ fontSize: "14px", fontWeight: "700", color: "#102b57" }}>Report Timeframe Filter:</span>
               <div className="bau-timeframe-options" style={{ display: "flex", gap: "6px" }}>
                 {["Daily", "Weekly", "Monthly", "Yearly"].map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`misu-btn small ${timeframe === mode ? "" : "outline"}`}
-                    style={timeframe === mode ? { background: "#2442c5", color: "#fff" } : { background: "#fff" }}
-                    onClick={() => setTimeframe(mode)}
-                  >
-                    {mode}
-                  </button>
+                  <button key={mode} type="button" className={`misu-btn small ${timeframe === mode ? "" : "outline"}`} style={timeframe === mode ? { background: "#2442c5", color: "#fff" } : { background: "#fff" }} onClick={() => setTimeframe(mode)}>{mode}</button>
                 ))}
               </div>
-              <span style={{ marginLeft: "auto", fontSize: "12px", color: "#52617a" }}>
-                Active Range: <strong>{timeframe} Data Metrics</strong>
-              </span>
+              <span style={{ marginLeft: "auto", fontSize: "12px", color: "#52617a" }}>Active Range: <strong>{timeframe} Data Metrics</strong></span>
             </div>
 
             <div className="misu-stats">
@@ -438,7 +546,6 @@ export default function SrauAdmin() {
                   const matchingVisitsCount = reportRows.filter(r => {
                     const isValidTransaction = ["Claimed", "Served", "Done", "claimed"].includes(r.status);
                     if (!isValidTransaction) return false;
-
                     const rawTargetName = String(r.service || r.product || "").toLowerCase().trim();
                     const currentCategoryName = String(s.name || "").toLowerCase().trim();
                     return rawTargetName.includes(currentCategoryName) || currentCategoryName.includes(rawTargetName);

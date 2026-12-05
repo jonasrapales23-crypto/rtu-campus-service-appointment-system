@@ -115,3 +115,190 @@
 @media(max-width:560px){.srau-attention-row{gap:8px}.srau-attention-count{min-width:26px;height:27px;padding:0 7px}}
 
 .srau-report-tabs{display:flex;gap:8px;margin:0 0 18px;border-bottom:1px solid #d5dbe8;padding-bottom:8px}.srau-report-tabs button{border:1px solid transparent;background:transparent;color:#102b57;border-radius:8px;padding:9px 16px;font:inherit;font-weight:650;cursor:pointer}.srau-report-tabs button.active{background:#2442c5;color:#fff}.srau-table-control{font-weight:650;color:#2442c5}
+
+
+/* SRAU monochromatic admin color theme */
+
+/* Main navigation and active navigation item */
+.srau-admin-topbar {
+  background: linear-gradient(90deg, #344054, #475467);
+}
+
+.srau-topnav-link.active {
+  color: #344054;
+}
+
+.srau-topnav-link:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Primary buttons and interactive accents */
+.srau-button-primary {
+  background: #475467;
+  border-color: #475467;
+}
+
+.srau-button-primary:hover {
+  background: #344054;
+}
+
+.srau-button-outline,
+.srau-text-button,
+.srau-table-link,
+.srau-table-actions button {
+  color: #475467;
+}
+
+.srau-button-outline:hover,
+.srau-table-actions button:hover {
+  background: #f1f3f6;
+  border-color: #cbd2dc;
+}
+
+/* Dashboard statistic cards */
+.srau-stat-card.blue,
+.srau-stat-card.green,
+.srau-stat-card.red,
+.srau-stat-card.violet,
+.srau-stat-card.yellow {
+  background: #f1f3f6;
+  border-color: #d8dee8;
+  color: #344054;
+}
+
+.srau-stat-card.blue > span,
+.srau-stat-card.blue small,
+.srau-stat-card.blue strong,
+.srau-stat-card.green > span,
+.srau-stat-card.green small,
+.srau-stat-card.green strong,
+.srau-stat-card.red > span,
+.srau-stat-card.red small,
+.srau-stat-card.red strong,
+.srau-stat-card.violet > span,
+.srau-stat-card.violet small,
+.srau-stat-card.violet strong,
+.srau-stat-card.yellow > span,
+.srau-stat-card.yellow small,
+.srau-stat-card.yellow strong {
+  color: #344054;
+}
+
+.srau-stat-card strong {
+  color: #344054;
+}
+
+/* Appointment status badges */
+.srau-status,
+.srau-status-processing,
+.srau-status-submitted,
+.srau-status-need-processing,
+.srau-status-needs-processing,
+.srau-status-ready-for-pickup,
+.srau-status-available,
+.srau-status-open,
+.srau-status-served,
+.srau-status-claimed,
+.srau-status-done,
+.srau-status-completed,
+.srau-status-picked-up,
+.srau-status-collected,
+.srau-status-fulfilled,
+.srau-status-no-show,
+.srau-status-unavailable,
+.srau-status-closed,
+.srau-status-cancelled,
+.srau-status-canceled,
+.srau-status-full {
+  background: #e9edf2;
+  color: #475467;
+}
+
+/* Needs attention indicators */
+.srau-attention-count.has-items,
+.srau-attention-count.zero-items {
+  background: #e9edf2;
+  color: #475467;
+  border-color: #d5dce5;
+}
+
+.srau-attention-icon,
+.srau-attention-icon.urgent {
+  background: #e9edf2;
+  color: #475467;
+}
+
+.srau-urgent-label {
+  background: #475467;
+  color: #fff;
+}
+
+/* Notices and information panels */
+.srau-notice {
+  background: #f1f3f6;
+  border-color: #d8dee8;
+  color: #344054;
+}
+
+/* Selected report timeframe */
+.srau-report-tabs button.active {
+  background: #475467;
+  color: #fff;
+}
+
+.srau-table-control {
+  color: #475467;
+}
+
+/* Chart bars */
+.srau-bar-track i {
+  background: #667085;
+}
+
+/* Checkboxes and form focus */
+.srau-check-row input,
+.srau-inline-check input {
+  accent-color: #475467;
+}
+
+.srau-date-control input:focus,
+.srau-toolbar select:focus,
+.srau-search:focus-within,
+.srau-lookup-form input:focus,
+.srau-modal-form input:focus,
+.srau-modal-form select:focus,
+.srau-modal-form textarea:focus {
+  border-color: #667085;
+  box-shadow: 0 0 0 3px #6670851a;
+}
+
+/* Keep danger actions visually distinct */
+.srau-button-danger-outline {
+  background: #fff;
+  border-color: #e7bfc3;
+  color: #b4232c;
+}
+
+.srau-button-danger-outline:hover {
+  background: #fff4f4;
+}
+/* SRAU dashboard statistics - monochromatic theme */
+.srau-shell .misu-stats > button.blue,
+.srau-shell .misu-stats > button.green,
+.srau-shell .misu-stats > button.red,
+.srau-shell .misu-stats > div.blue,
+.srau-shell .misu-stats > div.green,
+.srau-shell .misu-stats > div.red {
+  background: #f1f3f6 !important;
+  border-color: #d8dee8 !important;
+  color: #344054 !important;
+}
+
+.srau-shell .misu-stats > button.blue *,
+.srau-shell .misu-stats > button.green *,
+.srau-shell .misu-stats > button.red *,
+.srau-shell .misu-stats > div.blue *,
+.srau-shell .misu-stats > div.green *,
+.srau-shell .misu-stats > div.red * {
+  color: #344054 !important;
+}

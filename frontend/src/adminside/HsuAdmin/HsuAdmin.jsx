@@ -105,7 +105,7 @@ export default function HsuAdmin() {
       setNotice("Enter the student's name and student number first.");
       return;
     }
-    try {
+      try {
       setNotice("Verifying identity against database registry...");
       const verifyRes = await fetch(`http://localhost:5000/api/superadmin/validate-student/${cleanStudentNumber}`);
       const verifyData = await verifyRes.json();
@@ -114,11 +114,29 @@ export default function HsuAdmin() {
         return;
       }
 
+      // FIXED: Generates standard timestamp parameters dynamically for clinic logging records
+      const activeSystemDateObj = new Date();
+      let hourVal = activeSystemDateObj.getHours();
+      const minuteVal = String(activeSystemDateObj.getMinutes()).padStart(2, "0");
+      const ampmMarker = hourVal >= 12 ? "PM" : "AM";
+      hourVal = hourVal % 12;
+      hourVal = hourVal ? hourVal : 12;
+      const computedSlotTimeString = `${String(hourVal).padStart(2, "0")}:${minuteVal} ${ampmMarker}`;
+
       await createAppointment({
-        officeCode: "HSU", service: walkIn.service, date: selectedDate, time: "Walk-in",
-        student_id_number: cleanStudentNumber, studentNumber: cleanStudentNumber,
-        name: verifyData.name, profileName: verifyData.name, studentName: verifyData.name,
-        student: { name: verifyData.name, program: walkIn.program, number: cleanStudentNumber }, feeText: "No payment required", type: "Walk-in"
+        officeCode: "HSU", 
+        service: walkIn.service, 
+        date: selectedDate, 
+        // FIXED: Direct time variable string assignment bypasses invalid formats
+        time: computedSlotTimeString,
+        student_id_number: cleanStudentNumber, 
+        studentNumber: cleanStudentNumber,
+        name: verifyData.name, 
+        profileName: verifyData.name, 
+        studentName: verifyData.name,
+        student: { name: verifyData.name, program: walkIn.program, number: cleanStudentNumber }, 
+        feeText: "No payment required", 
+        type: "Walk-in"
       });
       setWalkIn({ student: "", number: "", program: "BSIT", service: "Medical Consultation" });
       setModal(null); setSection("Bookings"); setNotice(`Walk-in added to queue for ${verifyData.name}.`);
@@ -198,21 +216,47 @@ export default function HsuAdmin() {
                   <table className="misu-table">
                     <thead><tr><th>Time</th><th>Booked</th><th>Available Balance</th></tr></thead>
                     <tbody>
-                      {slots.map(s => (
-                        <tr key={s.time}>
-                          <td>{s.time}</td>
-                          <td><strong>{s.booked}</strong> students</td>
-                          <td>
-                            {s.closed ? (
-                              <span className="misu-badge status-badge cancelled" style={{ backgroundColor: "#6b7280" }}>Closed</span>
-                            ) : s.left === 0 ? (
-                              <span className="misu-badge status-badge no-show" style={{ backgroundColor: "#ef4444" }}>Full</span>
-                            ) : (
-                              <span className="misu-badge status-badge approved" style={{ backgroundColor: "#10b981" }}>{s.left} left</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                                            {/* FIXED: Computes real-time clinic visits from matching time intervals */}
+                      {slots.map(s => {
+                        const slotBookingsCount = rows.filter(r => {
+                          if (r.date !== selectedDate) return false;
+                          if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+                          const getMinutes = (tStr) => {
+                            const clean = String(tStr || "").trim().toUpperCase();
+                            const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+                            if (!match) return 0;
+                            let h = parseInt(match[1]);
+                            const m = parseInt(match[2]);
+                            const ampm = match[3];
+                            if (ampm === "PM" && h < 12) h += 12;
+                            if (!ampm && h === 4) h = 16; 
+                            return h * 60 + m;
+                          };
+
+                          return getMinutes(r.time || r.time_slot) === getMinutes(s.time);
+                        }).length;
+
+                        const capacityLimit = s.capacity ?? 12;
+                        const dynamicLeftBalance = Math.max(0, capacityLimit - slotBookingsCount);
+
+                        return (
+                          <tr key={s.time}>
+                            <td>{s.time}</td>
+                            <td><strong>{slotBookingsCount}</strong> students</td>
+                            <td>
+                              {s.closed ? (
+                                <span className="misu-badge hsu-neutral-badge">Closed</span>
+                              ) : dynamicLeftBalance === 0 ? (
+                                <span className="misu-badge hsu-neutral-badge">Full</span>
+                              ) : (
+                                <span className="misu-badge hsu-neutral-badge">{dynamicLeftBalance} left</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+
                     </tbody>
                   </table>
                 </div>
