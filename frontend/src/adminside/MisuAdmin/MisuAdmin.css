@@ -20,3 +20,181 @@
 @media(max-width:560px){.misu-record-title{align-items:flex-start;flex-direction:column}.misu-row-actions{flex-direction:column;align-items:stretch}.misu-report-students>button{align-items:flex-start;flex-direction:column}}
 
 .misu-badge.cancelled{background:#fee2e2;color:#b4232c}
+
+/* MISU monochromatic admin theme */
+/* Scoped so this does not override HSU, BAU, or SRAU. */
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) {
+  background: #f4f6f8;
+  color: #344054;
+}
+
+/* Headings */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-heading h1,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-panel h2,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-modal h2 {
+  color: #344054;
+}
+
+/* Dashboard statistics */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-stats > button,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-stats > div,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-stats .green,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-stats .red {
+  background: #e9edf2;
+  border-color: #d5dce5;
+  color: #344054;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-stats strong {
+  color: #344054;
+}
+
+/* Appointment status badges */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.waiting,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.processing,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.submitted,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.ready-for-pickup,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.served,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.claimed,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.done,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.no-show,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-badge.cancelled {
+  background: #e9edf2;
+  color: #475467;
+  border: 1px solid #d5dce5;
+}
+
+/* Main buttons */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-btn {
+  background: #475467;
+  border-color: #475467;
+  color: #fff;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-btn:hover {
+  background: #344054;
+  border-color: #344054;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-btn.outline {
+  background: #fff;
+  color: #475467;
+  border-color: #cbd2dc;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-btn.outline:hover {
+  background: #f1f3f6;
+}
+
+/* Keep red only for actual danger actions */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-btn.danger {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+
+/* Notices and attention panels */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-notice {
+  background: #f1f3f6;
+  border-color: #d5dce5;
+  color: #475467;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-attention {
+  background: #f8f9fb;
+  border-color: #d5dce5;
+  color: #344054;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-attention:hover {
+  background: #eef1f5;
+  border-color: #aab4c2;
+}
+
+/* Tables */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-table th {
+  background: #f1f3f6;
+  color: #667085;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-table th,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-table td {
+  border-bottom-color: #e1e5eb;
+}
+
+/* Student links and report links */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-student-link,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-record-title > span:last-child,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-report-students > button > span:last-child {
+  color: #475467;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-student-link:hover {
+  color: #344054;
+}
+
+/* Filters and inputs */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-filters select,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-toolbar input,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-form input,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-form select,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-inline {
+  border-color: #cbd2dc;
+}
+
+/* Toggle buttons */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-toggle,
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-toggle.on {
+  background: #e9edf2;
+  color: #475467;
+  border-color: #d5dce5;
+}
+
+/* Report timeframe bar */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .bau-report-filter-bar {
+  background: #e9edf2 !important;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .bau-report-filter-bar span {
+  color: #475467 !important;
+}
+
+/* Report chart bars */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-bar-row > div {
+  background: #e9edf2;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-bar-row i {
+  background: #667085;
+}
+
+/* Student report cards */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-report-students > button {
+  background: #f8f9fb;
+  border-color: #d5dce5;
+}
+
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-report-students > button:hover {
+  background: #eef1f5;
+  border-color: #aab4c2;
+}
+
+/* Modal and upload cards */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-upload-list > div {
+  background: #f8f9fb;
+  border-color: #d5dce5;
+}
+
+/* Slot and service summary colors */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-request-summary {
+  background: #f1f3f6;
+  border-color: #d5dce5;
+}
+
+/* Override remaining inline blue styling in MISU JSX */
+.misu-shell:not(.hsu-shell):not(.bau-shell):not(.srau-shell) .misu-btn[style] {
+  background: #475467 !important;
+  border-color: #475467;
+}

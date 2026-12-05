@@ -31,6 +31,8 @@ export default function SuperAdmin() {
 
   const [busiestHours, setBusiestHours] = useState([]);
   const [requestedServices, setRequestedServices] = useState([]);
+  const [activityFrom, setActivityFrom] = useState("");
+const [activityTo, setActivityTo] = useState("");
 
   async function loadLiveOfficeMetrics() {
     try {
@@ -89,10 +91,23 @@ export default function SuperAdmin() {
   }, [section]);
 
   function logAction(action, user = "Super Admin") {
-    const now = new Date();
-    const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    setAudit(prev => [{ time, user, action }, ...prev]);
-  }
+  const now = new Date();
+  const date = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  const time = now.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  setAudit(prev => [
+    { date, time, user, action },
+    ...prev,
+  ]);
+}
 
   async function toggleOffice(name) {
     try {
@@ -127,13 +142,67 @@ export default function SuperAdmin() {
   }
 
   const filteredAccounts = useMemo(() => accounts.filter(a => `${a.name} ${a.email} ${a.role} ${a.office}`.toLowerCase().includes(accountSearch.toLowerCase())), [accounts, accountSearch]);
-  const filteredAudit = useMemo(() => audit.filter(a => `${a.time} ${a.user} ${a.action}`.toLowerCase().includes(auditSearch.toLowerCase())), [audit, auditSearch]);
+  const filteredAudit = useMemo(() => {
+  return audit.filter(a => {
+    const matchesSearch =
+      `${a.date || ""} ${a.time} ${a.user} ${a.action}`
+        .toLowerCase()
+        .includes(auditSearch.toLowerCase());
+
+
+    const matchesFrom = !activityFrom || (a.date && a.date >= activityFrom);
+    const matchesTo = !activityTo || (a.date && a.date <= activityTo);
+
+    return matchesSearch && matchesFrom && matchesTo;
+  });
+}, [audit, auditSearch, activityFrom, activityTo]);
+
+function downloadActivityCSV() {
+  if (filteredAudit.length === 0) {
+    setNotice("No activity records available to download.");
+    return;
+  }
+
+  const headers = ["Date", "Time", "User", "Activity"];
+
+  const escapeCSV = value =>
+    `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+  const rows = filteredAudit.map(a => [
+    a.date || "",
+    a.time || "",
+    a.user || "",
+    a.action || "",
+  ]);
+
+  const csv = [
+    headers.map(escapeCSV).join(","),
+    ...rows.map(row => row.map(escapeCSV).join(",")),
+  ].join("\r\n");
+
+  const blob = new Blob(["\uFEFF" + csv], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `RTU-CCSAS-Activity-Log-${activityFrom || "all"}-to-${activityTo || "all"}.csv`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
   const officeRows = officeFilter === "All offices" ? offices : offices.filter(o => o.name === officeFilter);
 
   return <div className="super-admin-shell">
     <Navbar accountType="super-admin" adminSection={section} onAdminNavigate={go} />
     <main className="super-admin-main">
-      <header className="sa-page-heading"><div><p className="sa-eyebrow">RTU-CCSAS · SYSTEM MANAGEMENT</p><h1>{section === "Audit log" ? "Audit log" : section === "Forecast" ? "Traffic forecast" : section === "Accounts" ? "Accounts and roles" : section === "Offices" ? "Office management" : "Super Admin overview"}</h1><p>Monitor campus service offices, staff access, capacity, and system activity.</p></div><span className="sa-role-pill">Super Admin</span></header>
+      <header className="sa-page-heading"><div><p className="sa-eyebrow">RTU-CCSAS · SYSTEM MANAGEMENT</p><h1>{section === "Audit log" ? "Activity Log" : section === "Forecast" ? "Traffic forecast" : section === "Accounts" ? "Accounts and roles" : section === "Offices" ? "Office management" : "Super Admin overview"}</h1><p>Monitor campus service offices, staff access, capacity, and system activity.</p></div><span className="sa-role-pill">Super Admin</span></header>
       {notice && <div className="sa-notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notification">×</button></div>}
 
       {section === "Overview" && <>
@@ -273,19 +342,90 @@ export default function SuperAdmin() {
         </section>
       </>}
 
-      {section === "Audit log" && (
-        <section className="sa-panel">
-          <div className="sa-panel-heading"><div><h2>System audit log</h2><p>Review recorded administrative actions in this session.</p></div></div>
-          <div className="sa-toolbar"><input value={auditSearch} onChange={e => setAuditSearch(e.target.value)} placeholder="Search time, user, or action" aria-label="Search audit log"/><span>{filteredAudit.length} entries</span></div>
-          <div className="sa-table-wrap">
-            <table>
-              <thead><tr><th>Time</th><th>User</th><th>Action</th></tr></thead>
-              <tbody>{filteredAudit.map((a, i) => <tr key={`${a.time}-${a.user}-${i}`}><td>{a.time}</td><td>{a.user}</td><td>{a.action}</td></tr>)}</tbody>
-            </table>
-            {filteredAudit.length === 0 && <p className="sa-empty">No audit entries match that search.</p>}
-          </div>
-        </section>
+      
+{section === "Audit log" && (
+  <section className="sa-panel">
+    <div className="sa-panel-heading">
+      <div>
+        <h2>Activity Log</h2>
+        <p>Review and download recorded administrative activities.</p>
+      </div>
+    </div>
+
+    <div className="sa-activity-filters">
+      <input
+        type="text"
+        value={auditSearch}
+        onChange={e => setAuditSearch(e.target.value)}
+        placeholder="Search date, user, or activity"
+        aria-label="Search activity log"
+      />
+
+      <label>
+        From
+        <input
+          type="date"
+          value={activityFrom}
+          max={activityTo || undefined}
+          onChange={e => setActivityFrom(e.target.value)}
+        />
+      </label>
+
+      <label>
+        To
+        <input
+          type="date"
+          value={activityTo}
+          min={activityFrom || undefined}
+          onChange={e => setActivityTo(e.target.value)}
+        />
+      </label>
+
+      <button
+        className="sa-button"
+        onClick={downloadActivityCSV}
+      >
+        Download CSV
+      </button>
+    </div>
+
+    <div className="sa-activity-summary">
+      {filteredAudit.length} activity record
+      {filteredAudit.length === 1 ? "" : "s"}
+    </div>
+
+    <div className="sa-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Time</th>
+            <th>User</th>
+            <th>Activity</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {filteredAudit.map((a, i) => (
+            <tr key={`${a.date}-${a.time}-${a.user}-${i}`}>
+              <td>{a.date || "Date unavailable"}</td>
+              <td>{a.time}</td>
+              <td>{a.user}</td>
+              <td>{a.action}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {filteredAudit.length === 0 && (
+        <p className="sa-empty">
+          No activity records match your selected filters.
+        </p>
       )}
+    </div>
+  </section>
+)}
+
       <div className="sa-data-note-container"><p className="sa-data-note">Connected to live RTU-CCSAS MySQL database and Python NLP audit engine.</p></div>
     </main>
 

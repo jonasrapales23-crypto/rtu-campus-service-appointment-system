@@ -228,26 +228,29 @@ export default function BauAdmin() {
           <thead>
             <tr>
               <th>Control no.</th>
-              <th>Student</th>
-              <th>Service</th>
-              <th>Date / time</th>
-              <th>Type</th>
-              <th>Status</th>
+<th>Student</th>
+<th>Service</th>
+<th>Item Details</th>
+<th>Date / time</th>
+<th>Type</th>
+<th>Status</th>
               {actions && <th>Action</th>}
             </tr>
           </thead>
           <tbody>
-            {list.map(r => (
-              <tr key={r.id}>
-                <td>{r.id}</td>
-                <td>
-                  <button type="button" className="misu-student-link" onClick={() => openStudent(r)}>{r.student}</button>
-                  <small>{r.number} · {r.program}</small>
-                </td>
-                <td>{r.product || r.service}</td>
-                <td>{r.date}<small>{r.time}</small></td>
-                <td>{r.type}</td>
-                <td><span className={`misu-badge ${badgeClass(r.status)}`}>{r.status}</span></td>
+  {list.map(r => (
+    <tr key={r.id}>
+      <td>{r.id}</td>
+      <td>
+        <button type="button" className="misu-student-link" onClick={() => openStudent(r)}>{r.student}</button>
+        <small>{r.number} · {r.program}</small>
+      </td>
+      <td>{r.product || r.service}</td>
+      <td></td>
+      <td>{r.date}<small>{r.time}</small></td>
+      <td>{r.type}</td>
+
+      <td><span className={`misu-badge ${badgeClass(r.status)}`}>{r.status}</span></td>
                 {actions && (
                   <td>
                     <div className="misu-row-actions">
@@ -330,12 +333,12 @@ export default function BauAdmin() {
                             <td><strong>{s.booked}</strong> students</td>
                             <td>
                               {s.closed ? (
-                                <span className="misu-badge status-badge cancelled" style={{ backgroundColor: "#6b7280" }}>Closed</span>
-                              ) : s.left === 0 ? (
-                                <span className="misu-badge status-badge no-show" style={{ backgroundColor: "#ef4444" }}>Full</span>
-                              ) : (
-                                <span className="misu-badge status-badge approved" style={{ backgroundColor: "#10b981" }}>{s.left} left</span>
-                              )}
+  <span className="misu-badge bau-neutral-badge">Closed</span>
+) : s.left === 0 ? (
+  <span className="misu-badge bau-neutral-badge">Full</span>
+) : (
+  <span className="misu-badge bau-neutral-badge">{s.left} left</span>
+)}
                             </td>
                           </tr>
                         );

@@ -3,3 +3,55 @@
 /* HSU slot management follows the HTML reference's calendar + slot-table layout. */
 .hsu-slot-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start}.hsu-calendar{border:1px solid #d5dbe8;border-radius:12px;background:#f8faff;padding:14px}.hsu-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}.hsu-calendar-head b{font-size:14px}.hsu-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.hsu-calendar-grid>span,.hsu-calendar-grid>button{min-width:0;min-height:32px;display:grid;place-items:center}.hsu-calendar-grid .hsu-weekday{font-size:11px;font-weight:800;color:#687791;min-height:24px}.hsu-calendar-grid>button{border:0;border-radius:7px;background:transparent;color:#14213d;font:inherit;cursor:pointer}.hsu-calendar-grid>button:hover{background:#e7edff}.hsu-calendar-grid>button.selected{background:#1f3fbf;color:#fff;font-weight:800}.hsu-calendar-date{display:grid;gap:5px;margin-top:14px;font-size:11px;font-weight:750;color:#687791}.hsu-calendar-date input{width:100%;border:1px solid #d5dbe8;border-radius:7px;padding:9px;background:#fff;color:#14213d;font:inherit}.hsu-calendar-note{font-size:11px;line-height:1.5;margin:12px 0 0}.hsu-slot-details{min-width:0}.hsu-slot-details .hsu-slot-date{justify-content:flex-start;align-items:end}.hsu-slot-details .hsu-slot-date>div{margin-right:auto}.hsu-slot-details .hsu-slot-date h3{margin:4px 0 0;font-size:16px}.hsu-slot-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}.hsu-slot-summary>div{display:grid;gap:3px;border:1px solid #d5dbe8;border-radius:9px;padding:12px;background:#f8faff}.hsu-slot-summary b{font-size:22px;color:#1f3fbf}.hsu-slot-summary span{font-size:11px;color:#687791}.hsu-records-access,.hsu-records-back{display:flex;align-items:center;justify-content:space-between;gap:14px}.hsu-records-access h2{margin:0 0 4px}.hsu-records-access p,.hsu-records-back p{margin:0}.hsu-records-back{margin-bottom:12px}
 @media(max-width:850px){.hsu-slot-layout{grid-template-columns:1fr}.hsu-calendar{max-width:none}.hsu-calendar-grid>span,.hsu-calendar-grid>button{min-height:38px}.hsu-slot-details .hsu-slot-date{align-items:stretch;flex-direction:column}.hsu-slot-details .hsu-slot-date>div{margin-right:0}.hsu-slot-summary{grid-template-columns:1fr}.hsu-records-access,.hsu-records-back{align-items:flex-start;flex-direction:column}}
+/* HSU monochromatic admin color theme */
+
+/* Dashboard statistics cards */
+.hsu-shell .misu-stats > button.red,
+.hsu-shell .misu-stats > button.green,
+.hsu-shell .misu-stats > div.red,
+.hsu-shell .misu-stats > div.green {
+  background: #f1f3f6;
+  border-color: #d8dee8;
+  color: #344054;
+}
+
+.hsu-shell .misu-stats > button.red strong,
+.hsu-shell .misu-stats > button.green strong,
+.hsu-shell .misu-stats > div.red strong,
+.hsu-shell .misu-stats > div.green strong {
+  color: #344054;
+}
+
+/* Appointment status badges */
+.hsu-shell .misu-badge {
+  background: #e9edf2;
+  color: #475467;
+  border: 1px solid #d5dce5;
+}
+
+/* Slot status badges */
+.hsu-shell .hsu-neutral-badge {
+  background: #e9edf2 !important;
+  color: #475467 !important;
+  border: 1px solid #d5dce5;
+}
+
+/* Calendar selected date */
+.hsu-shell .hsu-calendar-grid > button.selected {
+  background: #475467;
+  color: #fff;
+}
+
+.hsu-shell .hsu-calendar-grid > button:hover {
+  background: #e2e6ec;
+}
+
+/* Slot summary */
+.hsu-shell .hsu-slot-summary > div {
+  background: #f1f3f6;
+  border-color: #d8dee8;
+}
+
+.hsu-shell .hsu-slot-summary b {
+  color: #344054;
+}
