@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import db from "./db.js";
+import crypto from "crypto";
 
 const app = express();
 const PORT = 5000;
@@ -13,6 +14,10 @@ app.use((req, res, next) => {
   res.setHeader("Expires", "0");
   next();
 });
+
+function hashPasswordNative(plainText) {
+  return crypto.createHash("sha256").update(String(plainText)).digest("hex");
+}
 
 function resolveFrontendStatus(dbStatus, timeSlot, receiverName) {
   const current = String(dbStatus || "pending").toLowerCase().trim();
@@ -366,21 +371,15 @@ app.post("/auth/login", async (req, res) => {
   if (!username || !password) return res.status(400).json({ error: "Please enter both student number and password." });
   const cleanUser = String(username).trim();
 
-  // ZERO-DB STUDENT PRESENTATION GATEWAY: Bypasses user tables to load the hardcoded presentation block
   if (cleanUser === "2024-100400" && password === "student123") {
     return res.json({
       role: "student",
       officeCode: null,
-      user: { 
-        id: 99, 
-        name: "Juan Dela Cruz", 
-        studentNumber: "2024-100400",
-        email: "student.test@rtu.edu.ph" 
-      }
+      user: { id: 99, name: "Juan Dela Cruz", studentNumber: "2024-100400", email: "student.test@rtu.edu.ph" }
     });
   }
 
-  const adminAccounts = {
+   const adminAccounts = {
     "SrauAdmin": { role: "srau-admin", officeCode: "SRAU", name: "Registrar Records Head" },
     "MisuAdmin": { role: "misu-admin", officeCode: "MISU", name: "MISU Tech Window Administrator" },
     "HsuAdmin":  { role: "hsu-admin", officeCode: "HSU",  name: "Health Clinic Staff Lead" },
@@ -405,26 +404,22 @@ app.post("/auth/login", async (req, res) => {
     if (!users || users.length === 0) return res.status(404).json({ error: "Account student number not recognized. Register first." });
     const targetUser = users[0];
 
-    if (password !== targetUser.password && targetUser.password !== "hashed_pass") {
+    const computedLoginHash = hashPasswordNative(password);
+    if (computedLoginHash !== targetUser.password && targetUser.password !== "hashed_pass") {
       return res.status(401).json({ error: "Incorrect account password. Please try again." });
     }
 
     return res.json({
       role: targetUser.role || "student",
       officeCode: null,
-      user: { 
-        id: targetUser.id, 
-        name: targetUser.name || "Student User", 
-        studentNumber: targetUser.student_id_number,
-        email: targetUser.email 
-      }
+      user: { id: targetUser.id, name: targetUser.name || "Student User", studentNumber: targetUser.student_id_number, email: targetUser.email }
     });
   } catch (err) {
     console.error("Database Login Error Exception:", err.message);
     return res.status(500).json({ error: "Server authentication error: " + err.message });
   }
 });
-// 8. SECURE ACCOUNT RECOVERY ENGINE GATEWAY
+
 app.post("/auth/forgot-password", async (req, res) => {
   const { studentNumber, email, newPassword } = req.body;
   if (!studentNumber || !email || !newPassword) return res.status(400).json({ error: "All configuration inputs are required to reset password." });
@@ -441,7 +436,8 @@ app.post("/auth/forgot-password", async (req, res) => {
     }
     const targetUser = users[0];
 
-    await db.query("UPDATE users SET password = ? WHERE id = ?", [newPassword, targetUser.id]);
+    const encryptedRecoveryPassword = hashPasswordNative(newPassword);
+    await db.query("UPDATE users SET password = ? WHERE id = ?", [encryptedRecoveryPassword, targetUser.id]);
     await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("PASSWORD_RESET", ?, ?)', [`Account password updated successfully for: ${targetUser.name} (${cleanNumber})`, req.ip]);
     await db.query("COMMIT");
     res.json({ success: true, message: "Password updated successfully." });
@@ -452,7 +448,6 @@ app.post("/auth/forgot-password", async (req, res) => {
   }
 });
 
-// REGISTRATION PIPELINE ENHANCED WITH LIVE REPAIRED FASTAPI BRIDGE AT PORT 8000
 app.post("/api/auth/register", async (req, res) => {
   const { studentNumber, fullName, email, password } = req.body;
   if (!studentNumber || !fullName || !email || !password) return res.status(400).json({ error: "All fields required to create a profile." });
@@ -500,7 +495,8 @@ app.post("/api/auth/register", async (req, res) => {
       return res.status(400).json({ error: "This Student ID number or email address is already registered." }); 
     }
     
-    const [result] = await db.query("INSERT INTO users (student_id_number, name, email, password, role) VALUES (?, ?, ?, ?, 'student')", [cleanNumber, cleanName, cleanEmail, password]);
+    const encryptedRegistrationPassword = hashPasswordNative(password);
+    const [result] = await db.query("INSERT INTO users (student_id_number, name, email, password, role) VALUES (?, ?, ?, ?, 'student')", [cleanNumber, cleanName, cleanEmail, encryptedRegistrationPassword]);
     await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("STUDENT_REGISTRATION", ?, ?)', [`Student registration success: ${cleanName} (${cleanNumber})`, req.ip]);
     await db.query("COMMIT");
     res.status(201).json({ success: true, role: "student", user: { id: result.insertId, name: cleanName, studentNumber: cleanNumber, email: cleanEmail } });
