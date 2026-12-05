@@ -18,6 +18,67 @@ app.use((req, res, next) => {
 function hashPasswordNative(plainText) {
   return crypto.createHash("sha256").update(String(plainText)).digest("hex");
 }
+function formatDbTimeTo12Hour(dbTimeStr) {
+  const clean = String(dbTimeStr || "").trim();
+  if (clean.includes("AM") || clean.includes("PM") || clean.includes("Walk-in")) return clean;
+  
+  const parts = clean.split(":");
+  if (parts.length < 2) return clean;
+  
+  let h = parseInt(parts[0]);
+  const m = parts[1];
+  
+  if (h === 4 || h === 16) return "04:" + m + " PM";
+  if (h === 8) return "08:" + m + " AM";
+  if (h === 9) return "09:" + m + " AM";
+  if (h === 10) return "10:" + m + " AM";
+  if (h === 11) return "11:" + m + " AM";
+  
+  const ampm = h >= 12 ? "PM" : "AM";
+  const displayHours = h % 12 === 0 ? 12 : h % 12;
+  return `${String(displayHours).padStart(2, "0")}:${m} ${ampm}`;
+}
+
+// Native parser builds real-time structural metadata properties from raw string storage entries for client tickets
+//  FIXED: Added itemCode variable to the parameter signature to handle literal custom code assignments instantly
+function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode) {
+  const sId = parseInt(serviceId);
+  const baseFee = parseFloat(feeAmount || 0);
+  const rawText = String(serviceText || "").trim();
+
+  const isUniformSelection = rawText.includes("Polo:") || rawText.includes("Pants:") || rawText.includes("T-Shirt:") || rawText.includes("NSTP:");
+
+  if (sId === 11 || isUniformSelection) {
+    const itemsList = rawText.replace(/\|/g, " · ");
+    return {
+      type: "uniform",
+      gender: "Student Record",
+      schoolSelections: { "Items Ordered": itemsList },
+      peSelections: {}
+    };
+  }
+
+  if (sId === 10) {
+    return { 
+      type: "book", 
+      title: rawText, 
+      code: trueItemCode || "BAU-BK", 
+      price: baseFee
+    };
+  }
+
+  if (sId === 12) {
+    return { 
+      type: "sablay", 
+      department: rawText.includes("Sablay - ") ? rawText.split(" - ")[1] || "CCSAS" : "CCSAS", 
+      size: rawText.includes(" - ") ? rawText.split(" - ")[2] || "Regular" : "Regular" 
+    };
+  }
+
+  return null;
+}
+
+
 
 function resolveFrontendStatus(dbStatus, timeSlot, receiverName) {
   const current = String(dbStatus || "pending").toLowerCase().trim();
@@ -55,7 +116,7 @@ app.get("/api/appointments", async (req, res) => {
     queryParam = parseInt(userId);
   }
 
-  try {
+         try {
     const [appointments] = await db.query(`
       SELECT 
         a.id,
@@ -67,32 +128,49 @@ app.get("/api/appointments", async (req, res) => {
         a.receiverName,
         a.service_id,
         IFNULL(a.sub_service_text, s.service_name) AS service,
-        COALESCE(sub.fee_amount, s.fee_text) AS feeText,
+        -- IFVAL CHECK: Dynamically sums the base stamp fee with the sub-service amount specifically for TOR requests to provide total price values
+        CASE 
+          WHEN a.service_id = 4 THEN COALESCE(sub.fee_amount, 0) + COALESCE(CAST(s.fee_text AS DECIMAL(10,2)), 0)
+          ELSE COALESCE(sub.fee_amount, s.fee_text, 0)
+        END AS feeText,
+        IFNULL(SUBSTRING_INDEX(sub.sub_service_name, ' ', 1), 'BAU-BK') AS trueItemCode,
         u.name AS student_name,
         u.student_id_number AS student_program
       FROM appointments a
       LEFT JOIN services s ON a.service_id = s.id
       LEFT JOIN offices o ON s.office_id = o.id
       LEFT JOIN users u ON a.student_id = u.id
-      LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND sub.sub_service_name = a.sub_service_text
+      LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND (
+        a.sub_service_text LIKE CONCAT('%', sub.sub_service_name, '%') OR 
+        sub.sub_service_name LIKE CONCAT('%', a.sub_service_text, '%')
+      )
       ${queryClause}
       ORDER BY a.id DESC
     `, [queryParam]);
 
-    const formatted = appointments.map(r => ({
-      ...r,
-      id: String(r.id),
-      dbId: r.id,
-      status: resolveFrontendStatus(r.dbStatus, r.time_slot, r.receiverName),
-      officeCode: resolveOfficeByServiceId(r.service_id),
-      feeText: r.feeText || "0.00"
-    }));
+    const formatted = appointments.map(r => {
+      const isBook = parseInt(r.service_id) === 10;
+      const passCode = isBook ? r.trueItemCode : null;
+
+      return {
+        ...r,
+        id: String(r.id),
+        dbId: r.id,
+        time_slot: formatDbTimeTo12Hour(r.time_slot),
+        status: resolveFrontendStatus(r.dbStatus, r.time_slot, r.receiverName),
+        officeCode: resolveOfficeByServiceId(r.service_id),
+        details: parseAppointmentDetails(r.service_id, r.service, r.feeText, passCode),
+        feeText: parseFloat(r.feeText || 0) > 0 ? `₱${parseFloat(r.feeText).toFixed(2)}` : "No fee"
+      };
+    });
     res.json(formatted);
+
   } catch (err) {
     console.error("Fetch Filtered Appointments Error Exception:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
+
 app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   const { officeCode } = req.params;
   const targetCode = String(officeCode).toUpperCase().trim();
@@ -108,7 +186,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
     relationalRangeClause = "(a.department = 'BAU' OR a.service_id IN (10, 11, 12, 13, 14))";
   }
 
-  try {
+   try {
     const [appointments] = await db.query(`
       SELECT 
         a.id AS dbId,
@@ -129,19 +207,29 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
       FROM appointments a
       LEFT JOIN services s ON a.service_id = s.id
       LEFT JOIN users u ON a.student_id = u.id
-      LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND sub.sub_service_name = a.sub_service_text
+      --   FIXED: Applied loose bidirectional keyword string layout checker match to prevent 0.00 fallback calculations
+      LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND (
+        a.sub_service_text LIKE CONCAT('%', sub.sub_service_name, '%') OR 
+        sub.sub_service_name LIKE CONCAT('%', a.sub_service_text, '%')
+      )
       WHERE ${relationalRangeClause}
       ORDER BY a.id DESC
     `);
     
-    const formatted = appointments.map(r => ({
-      ...r,
+         const formatted = appointments.map(r => ({
+       ...r,
       id: r.controlNumber || String(r.dbId),
+      time: formatDbTimeTo12Hour(r.time),
+      time_slot: formatDbTimeTo12Hour(r.time),
       status: resolveFrontendStatus(r.dbStatus, r.time_slot || r.time, r.receiverName),
       type: String(r.time).toLowerCase().includes("walk-in") ? "Walk-in" : "Booked",
-      officeCode: targetCode
+      officeCode: targetCode,
+      //  FIXED: Passes r.service instead of r.fee to make sure the item size description text string extracts properly
+      details: parseAppointmentDetails(r.service_id, r.service, r.fee),
+      feeText: parseFloat(r.fee || 0) > 0 ? `₱${parseFloat(r.fee).toFixed(2)}` : "No fee"
     }));
     res.json(formatted);
+
   } catch (err) {
     console.error("Admin Centralized Fetch Error Exception:", err.message);
     res.status(500).json({ error: err.message });
@@ -358,7 +446,18 @@ app.post("/api/appointments", async (req, res) => {
 
     await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("BOOK_APPOINTMENT", ?, ?)', [`Student ${studentName} booked service. [Office: ${cleanOffice}]`, req.ip]);
     await db.query("COMMIT");
-    res.status(201).json({ id: String(result.insertId), controlNumber: generatedControlNo, officeCode: cleanOffice, service: cleanService, status: "Submitted", queue: nextQueue, feeText: feeText || "0.00" });
+    
+    // FIXED: Ensures the instantaneous network return passes formatted visual components straight back to frontend redirects
+    res.status(201).json({ 
+      id: String(result.insertId), 
+      controlNumber: generatedControlNo, 
+      officeCode: cleanOffice, 
+      service: cleanService, 
+      status: "Submitted", 
+      queue: nextQueue, 
+      time_slot: formatDbTimeTo12Hour(cleanTime),
+      feeText: feeText || "0.00" 
+    });
   } catch (err) {
     await db.query("ROLLBACK");
     console.error("Server Booking Transaction Mapping Error Exception:", err.message);

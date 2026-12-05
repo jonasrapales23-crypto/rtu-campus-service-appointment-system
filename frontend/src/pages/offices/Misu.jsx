@@ -98,14 +98,28 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
     <div className="hsu-time-column">
       <h3>{selectedDateLabel}</h3>
       <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
-        {timeSlots.map((slot) => {
+                {timeSlots.map((slot) => {
           const currentSlotTimeLabel = slot.time;
           
-          const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => 
-            r.date === selectedDateKey &&
-            String(r.time || r.time_slot || "").trim().toUpperCase().replace(/\s+/g, " ") === currentSlotTimeLabel.trim().toUpperCase().replace(/\s+/g, " ") &&
-            !["Cancelled", "cancelled"].includes(r.status)
-          ).length : 0;
+          const activeBookingsCount = appointmentsRows ? appointmentsRows.filter(r => {
+            const cleanRowDate = String(r.date || r.appointment_date || "").split("T")[0].trim();
+            if (cleanRowDate !== selectedDateKey) return false;
+            if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+            const getMinutes = (tStr) => {
+              const clean = String(tStr || "").trim().toUpperCase();
+              const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+              if (!match) return 0;
+              let h = parseInt(match[1]);
+              const m = parseInt(match[2]);
+              const ampm = match[3];
+              if (ampm === "PM" && h < 12) h += 12;
+              if (!ampm && h === 4) h = 16; 
+              return h * 60 + m;
+            };
+
+            return getMinutes(r.time || r.time_slot) === getMinutes(currentSlotTimeLabel);
+          }).length : 0;
 
           const balanceRemaining = Math.max(0, slot.capacity - activeBookingsCount);
           const isClosedFlag = slot.closed === 1 || slot.closed === true;

@@ -720,9 +720,18 @@ export default function Bau() {
 
       setMessage("Saving transaction to database...");
 
+      // 🎯 FIXED: Dynamically compiles all chosen uniform sizes into a single clean string block for the database row cell
+      let dynamicUniformString = "Uniforms";
+      if (category === "Uniform") {
+        const schoolItems = Object.entries(schoolSelections).map(([item, size]) => `${item}: ${size}`).join(", ");
+        const peItems = Object.entries(peSelections).map(([item, size]) => `${item}: ${size}`).join(", ");
+        const nstpItem = nstpSize ? `NSTP: ${nstpSize}` : "";
+        dynamicUniformString = [schoolItems, peItems, nstpItem].filter(Boolean).join(" | ");
+      }
+
       const chosenBookTitle = selectedBookDetails ? selectedBookDetails.title : "Books";
       const sablayService = `Sablay - ${sablayDepartment} - ${sablaySize}`;
-      const serviceName = category === "Books" ? chosenBookTitle : category === "Uniform" ? "Uniforms" : sablayService;
+      const serviceName = category === "Books" ? chosenBookTitle : category === "Uniform" ? dynamicUniformString : sablayService;
 
       const totalCostText = category === "Books" ? String(selectedBookDetails.price) : category === "Sablay" ? "0.00" : String(calculatedFee.toFixed(2));
       const activeStudentNumber = localStorage.getItem("studentNumber") || "";

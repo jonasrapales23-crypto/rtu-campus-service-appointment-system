@@ -178,12 +178,12 @@ export default function Ticket() {
             )}
           </p>
 
-          {details?.type === "book" && (
+           {details?.type === "book" && appointment.officeCode === "BAU" && (
             <div className="srau-fee-note">
               <strong>Selected Book</strong>
               <p>{details.title}</p>
               <p>Book Code: {details.code}</p>
-              <p>Price: ₱{Number(details.price).toFixed(2)}</p>
+              <p>Price: ₱{Number(details.price || 0).toFixed(2)}</p>
             </div>
           )}
 

@@ -85,12 +85,30 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
     <div className="hsu-time-column">
       <h3>{formatDate(selectedDate)}</h3>
       <div className="hsu-time-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "8px", maxHeight: "300px", overflowY: "auto" }}>
-        {timeSlots.map((slot) => {
+                {timeSlots.map((slot) => {
           const lbl = slot.time;
-          const booked = appointmentsRows ? appointmentsRows.filter(r => 
-            r.date === selectedDateKey && String(r.time || "").trim().toUpperCase().replace(/\s+/g, " ") === lbl.trim().toUpperCase().replace(/\s+/g, " ") && !["Cancelled", "cancelled"].includes(r.status)
-          ).length : 0;
+          const booked = appointmentsRows ? appointmentsRows.filter(r => {
+            const cleanRowDate = String(r.date || r.appointment_date || "").split("T")[0].trim();
+            if (cleanRowDate !== selectedDateKey) return false;
+            if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+            const getMinutes = (tStr) => {
+              const clean = String(tStr || "").trim().toUpperCase();
+              const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+              if (!match) return 0;
+              let h = parseInt(match[1]);
+              const m = parseInt(match[2]);
+              const ampm = match[3];
+              if (ampm === "PM" && h < 12) h += 12;
+              if (!ampm && h === 4) h = 16; 
+              return h * 60 + m;
+            };
+
+            return getMinutes(r.time || r.time_slot) === getMinutes(lbl);
+          }).length : 0;
+
           const remaining = Math.max(0, slot.capacity - booked); const closed = slot.closed === 1 || slot.closed === true; const full = remaining === 0 || closed;
+
           return (
             <button key={`srau-slot-${lbl}`} type="button" disabled={full} className={`${selectedTime === lbl ? "selected" : ""} ${full ? "slot-full-disabled" : ""}`} onClick={() => onSelectTime(lbl)} style={full ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}>
               {lbl} {closed ? <span> · Closed</span> : full ? <span style={{ color: "#dc2626", fontWeight: "700" }}> · Full</span> : <span style={{ color: "#059669" }}> · {remaining} slots</span>}
