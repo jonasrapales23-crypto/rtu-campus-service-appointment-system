@@ -200,20 +200,26 @@ app.get("/api/admin/audit-logs", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 app.get("/api/appointments/count", async (req, res) => {
   const { officeCode, date, time } = req.query;
   const targetCode = String(officeCode).toUpperCase().trim();
   
-  let clause = "s.office_id = 3";
-  if (targetCode === "MISU") clause = "a.service_id IN (1, 2, 3, 9)";
-  else if (targetCode === "SRAU") clause = "a.service_id IN (4, 5, 6, 15)";
-  else if (targetCode === "HSU") clause = "(a.department = 'HSU' OR a.service_id IS NULL)";
-  else if (targetCode === "BAU") clause = "a.service_id IN (10, 11, 12, 13, 14)";
+  let clause = "a.department = " + db.escape(targetCode);
+  
+  if (targetCode === "MISU") {
+    clause = "(a.department = 'MISU' OR a.service_id IN (1, 2, 3, 9))";
+  } else if (targetCode === "SRAU") {
+    clause = "(a.department = 'SRAU' OR a.service_id IN (4, 5, 6, 15))";
+  } else if (targetCode === "HSU") {
+    clause = "(a.department = 'HSU' OR (a.service_id IS NULL AND a.department = 'HSU'))";
+  } else if (targetCode === "BAU") {
+    clause = "(a.department = 'BAU' OR a.service_id IN (10, 11, 12, 13, 14))";
+  }
 
   try {
     const [rows] = await db.query(
       `SELECT COUNT(*) as count FROM appointments a
-       LEFT JOIN services s ON a.service_id = s.id
        WHERE ${clause} AND a.appointment_date = ? AND a.time_slot = ? AND a.status != 'cancelled'`,
       [date, time]
     );
@@ -222,6 +228,7 @@ app.get("/api/appointments/count", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 
 app.post("/api/appointments", async (req, res) => {
   const { controlNumber, officeCode, service, date, time, student, feeText, receiverName } = req.body;

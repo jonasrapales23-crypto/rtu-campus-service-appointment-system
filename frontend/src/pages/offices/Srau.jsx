@@ -221,8 +221,21 @@ export default function Srau() {
     }
 
     try {
-      setMessage("Connecting to backend database...");
+      setMessage("Verifying office slot capacity...");
       const formattedDateString = getDateKey(selectedDate);
+      
+      const countRes = await fetch(`http://localhost:5000/api/appointments/count?officeCode=SRAU&date=${formattedDateString}&time=${encodeURIComponent(selectedTime)}`);
+      const countData = await countRes.json();
+      
+      const currentSlotConfig = timeSlots.find(s => String(s.time).toLowerCase().trim() === String(selectedTime).toLowerCase().trim());
+      const maxCapacityAllowed = currentSlotConfig ? currentSlotConfig.capacity : 12;
+
+      if (countData.count >= maxCapacityAllowed) {
+        setMessage("This specific time slot has reached full capacity. Please select an alternative pickup schedule.");
+        return;
+      }
+
+      setMessage("Connecting to backend database...");
       const absoluteTotalPriceText = String(calculatedFee.toFixed(2));
       const targetServiceText = service.id === "tor" ? `Transcript of Records (${torLevel})` : service.title;
 

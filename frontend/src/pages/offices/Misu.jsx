@@ -118,13 +118,13 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
               disabled={isFull} 
               className={`${selectedTime === currentSlotTimeLabel ? "selected" : ""} ${isFull ? "slot-full-disabled" : ""}`} 
               onClick={() => onSelectTime(currentSlotTimeLabel)}
-              style={isFull ? { opacity: 0.5, backgroundColor: "#f3f4f6", cursor: "not-allowed" } : {}}
+              style={isFull ? { opacity: 0.5, backgroundColor: "#e2e8f0", color: "#94a3b8", cursor: "not-allowed", border: "1px solid #cbd5e1" } : {}}
             >
               {currentSlotTimeLabel}
               {isClosedFlag ? (
                 <span style={{ color: "#6b7280", fontSize: "11px" }}> · Closed</span>
               ) : isFull ? (
-                <span style={{ color: "#dc2626", fontSize: "11px", fontWeight: "700" }}> · Full</span>
+                <span style={{ color: "#94a3b8", fontSize: "11px", fontWeight: "700" }}> · Full</span>
               ) : (
                 <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} slots</span>
               )}
@@ -136,6 +136,7 @@ function PickupTimeGrid({ selectedDate, selectedTime, onSelectTime, appointments
     </div>
   );
 }
+
 export default function Misu() {
   const [step, setStep] = useState("services");
   const [selectedService, setSelectedService] = useState(null);
@@ -198,7 +199,7 @@ export default function Misu() {
     setForm((prev) => ({ ...prev, [name]: value }));
   }
 
-  async function confirmAppointment(event) {
+    async function confirmAppointment(event) {
     event.preventDefault();
 
     const activeStudentNumber = localStorage.getItem("studentNumber") || "";
@@ -210,21 +211,32 @@ export default function Misu() {
     }
 
     if (needsUpload && !uploadedFile) {
-  alert("Please upload the required document.");
-  return;
-}
+      alert("Please upload the required document.");
+      return;
+    }
 
-if (selectedService.id === "id" && form.requestType === "replacement" && !receiptFile) {
-  alert("Please upload a copy of your receipt.");
-  return;
-}
+    if (selectedService.id === "id" && form.requestType === "replacement" && !receiptFile) {
+      alert("Please upload a copy of your receipt.");
+      return;
+    }
 
     if (!selectedTime) {
       alert("Please select an appointment time.");
       return;
     }
 
-     try {
+    try {
+      const countRes = await fetch(`http://localhost:5000/api/appointments/count?officeCode=MISU&date=${getDateKey(selectedDate)}&time=${encodeURIComponent(selectedTime)}`);
+      const countData = await countRes.json();
+      
+      const currentSlotConfig = timeSlots.find(s => String(s.time).toLowerCase().trim() === String(selectedTime).toLowerCase().trim());
+      const maxCapacityAllowed = currentSlotConfig ? currentSlotConfig.capacity : 12;
+
+      if (countData.count >= maxCapacityAllowed) {
+        alert("This specific time slot has reached full capacity. Please select an alternative pickup schedule.");
+        return;
+      }
+
       const activeServiceString = selectedService.title;
 
       const appointment = await createAppointment({
@@ -244,9 +256,9 @@ if (selectedService.id === "id" && form.requestType === "replacement" && !receip
       window.location.href = `/ticket?id=${encodeURIComponent(appointment.id)}&service=${encodeURIComponent(activeServiceString)}&price=No%20fee`;
     } catch (err) {
       alert("Server Write Exception: " + err.message);
-
     }      
   }
+
 
   function startOver() {
     setStep("services");

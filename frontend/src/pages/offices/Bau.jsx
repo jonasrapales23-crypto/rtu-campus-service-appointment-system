@@ -333,7 +333,7 @@ function PickupCalendar({
               ))}
             </div>
 
-                        <div className="hsu-calendar-days">
+            <div className="hsu-calendar-days">
               {days.map((day, index) => {
                 if (!day) {
                   return <span key={`empty-${index}`} />;
@@ -362,7 +362,6 @@ function PickupCalendar({
                 );
               })}
             </div>
-
           </div>
         </div>
 
@@ -379,26 +378,25 @@ function PickupCalendar({
               overflowY: "auto",
             }}
           >
-            {timeSlots.map((slot) => {
+                       {timeSlots.map((slot) => {
               const activeBookingsCount = appointmentsRows
-                ? appointmentsRows.filter(
-                    (r) =>
-                      r.date === selectedDate &&
-                      String(r.time || r.time_slot || "")
-                        .toLowerCase()
-                        .trim() === String(slot.time).toLowerCase().trim() &&
+                ? appointmentsRows.filter((r) => {
+                    const rowTime = String(r.time || r.time_slot || "").toLowerCase().trim().replace(/^0/, "");
+                    const slotTime = String(slot.time).toLowerCase().trim().replace(/^0/, "");
+                    
+                    const cleanRowDate = String(r.date || r.appointment_date || "").split("T")[0].trim();
+                    const cleanTargetDate = String(selectedDate).split("T")[0].trim();
+                    
+                    return (
+                      cleanRowDate === cleanTargetDate &&
+                      rowTime === slotTime &&
                       !["Cancelled", "cancelled"].includes(r.status)
-                  ).length
+                    );
+                  }).length
                 : 0;
 
-              const balanceRemaining = Math.max(
-                0,
-                slot.capacity - activeBookingsCount
-              );
-
-              const isClosed =
-                slot.closed === 1 || slot.closed === true;
-
+              const balanceRemaining = Math.max(0, slot.capacity - activeBookingsCount);
+              const isClosed = slot.closed === 1 || slot.closed === true;
               const isFull = balanceRemaining === 0 || isClosed;
 
               return (
@@ -412,8 +410,10 @@ function PickupCalendar({
                     isFull
                       ? {
                           opacity: 0.5,
-                          backgroundColor: "#f3f4f6",
+                          backgroundColor: "#e2e8f0",
+                          color: "#94a3b8",
                           cursor: "not-allowed",
+                          border: "1px solid #cbd5e1",
                         }
                       : {}
                   }
@@ -421,23 +421,11 @@ function PickupCalendar({
                   {slot.time}
 
                   {isClosed ? (
-                    <span style={{ color: "#6b7280", fontSize: "11px" }}>
-                      {" "}· Closed
-                    </span>
+                    <span style={{ color: "#6b7280", fontSize: "11px" }}> · Closed</span>
                   ) : isFull ? (
-                    <span
-                      style={{
-                        color: "#dc2626",
-                        fontSize: "11px",
-                        fontWeight: "700",
-                      }}
-                    >
-                      {" "}· Full
-                    </span>
+                    <span style={{ color: "#94a3b8", fontSize: "11px", fontWeight: "700" }}> · Full</span>
                   ) : (
-                    <span style={{ color: "#059669", fontSize: "11px" }}>
-                      {" "}· {balanceRemaining} slots
-                    </span>
+                    <span style={{ color: "#059669", fontSize: "11px" }}> · {balanceRemaining} slots</span>
                   )}
                 </button>
               );
@@ -531,7 +519,7 @@ export default function Bau() {
     }
   }, [category]);
 
-  useEffect(() => {
+    useEffect(() => {
     fetch("http://localhost:5000/api/admin/appointments/BAU")
       .then((res) => res.json())
       .then((data) => {
@@ -543,6 +531,7 @@ export default function Bau() {
         console.error("Dynamic student slot tracker error:", err)
       );
   }, [selectedDate]);
+
 
   // Synchronizes full operational 8 AM - 5 PM slot matrices directly from database tables
   useEffect(() => {
@@ -680,7 +669,7 @@ export default function Bau() {
     setMessage("");
   }
 
-  async function handleGenerateTicket() {
+   async function handleGenerateTicket() {
     if (category === "Books" && !selectedBookDetails) {
       setMessage("Please select a book first.");
       return;
@@ -691,19 +680,10 @@ export default function Bau() {
         setMessage("Please select Male or Female first.");
         return;
       }
-
-      const missingSchoolItems = Object.keys(
-        schoolUniformItems[gender]
-      ).filter((item) => !schoolSelections[item]);
-
-      const missingPeItems = Object.keys(peUniformItems).filter(
-        (item) => !peSelections[item]
-      );
-
+      const missingSchoolItems = Object.keys(schoolUniformItems[gender]).filter((item) => !schoolSelections[item]);
+      const missingPeItems = Object.keys(peUniformItems).filter((item) => !peSelections[item]);
       if (missingSchoolItems.length || missingPeItems.length) {
-        setMessage(
-          "Please select a size for every school uniform and PE uniform item."
-        );
+        setMessage("Please select a size for every school uniform and PE uniform item.");
         return;
       }
     }
@@ -713,7 +693,6 @@ export default function Bau() {
         setMessage("Please select your department.");
         return;
       }
-
       if (!sablaySize) {
         setMessage("Please select your Sablay size.");
         return;
@@ -726,33 +705,28 @@ export default function Bau() {
     }
 
     try {
+      setMessage("Checking slot capacity thresholds...");
+      
+      const countRes = await fetch(`http://localhost:5000/api/appointments/count?officeCode=BAU&date=${selectedDate}&time=${encodeURIComponent(selectedTime)}`);
+      const countData = await countRes.json();
+      
+      const currentSlotConfig = timeSlots.find(s => String(s.time).toLowerCase().trim() === String(selectedTime).toLowerCase().trim());
+      const maxCapacityAllowed = currentSlotConfig ? currentSlotConfig.capacity : 12;
+
+      if (countData.count >= maxCapacityAllowed) {
+        setMessage("Selected slot is full. Please choose another date or time.");
+        return;
+      }
+
       setMessage("Saving transaction to database...");
 
-      const chosenBookTitle = selectedBookDetails
-        ? selectedBookDetails.title
-        : "Books";
-
+      const chosenBookTitle = selectedBookDetails ? selectedBookDetails.title : "Books";
       const sablayService = `Sablay - ${sablayDepartment} - ${sablaySize}`;
+      const serviceName = category === "Books" ? chosenBookTitle : category === "Uniform" ? "Uniforms" : sablayService;
 
-      const serviceName =
-        category === "Books"
-          ? chosenBookTitle
-          : category === "Uniform"
-            ? "Uniforms"
-            : sablayService;
-
-      const totalCostText =
-        category === "Books"
-          ? String(selectedBookDetails.price)
-          : category === "Sablay"
-            ? "0.00"
-            : String(calculatedFee.toFixed(2));
-
-      const activeStudentNumber =
-        localStorage.getItem("studentNumber") || "";
-
-      const activeProfileName =
-        localStorage.getItem("profileName") || "";
+      const totalCostText = category === "Books" ? String(selectedBookDetails.price) : category === "Sablay" ? "0.00" : String(calculatedFee.toFixed(2));
+      const activeStudentNumber = localStorage.getItem("studentNumber") || "";
+      const activeProfileName = localStorage.getItem("profileName") || "";
 
       const appointment = await createAppointment({
         officeCode: "BAU",
@@ -761,40 +735,18 @@ export default function Bau() {
         time: selectedTime,
         studentNumber: activeStudentNumber,
         profileName: activeProfileName,
-        student: {
-          name: activeProfileName,
-          program: activeStudentNumber,
-        },
+        student: { name: activeProfileName, program: activeStudentNumber },
         feeText: totalCostText,
-        details:
-          category === "Books"
-            ? {
-                type: "book",
-                ...selectedBookDetails,
-              }
-            : category === "Uniform"
-              ? {
-                  type: "uniform",
-                  gender,
-                  schoolSelections,
-                  peSelections,
-                  nstpSize,
-                }
-              : {
-                  type: "sablay",
-                  department: sablayDepartment,
-                  size: sablaySize,
-                },
+        details: category === "Books" ? { type: "book", ...selectedBookDetails } : category === "Uniform" ? { type: "uniform", gender, schoolSelections, peSelections, nstpSize } : { type: "sablay", department: sablayDepartment, size: sablaySize }
       });
 
-      window.location.href =
-        `/ticket?id=${encodeURIComponent(appointment.id)}` +
-        `&service=${encodeURIComponent(serviceName)}` +
-        `&price=${encodeURIComponent(totalCostText)}`;
+      window.location.href = `/ticket?id=${encodeURIComponent(appointment.id)}&service=${encodeURIComponent(serviceName)}&price=${encodeURIComponent(totalCostText)}`;
     } catch (err) {
       setMessage("Failed to log entry: " + err.message);
     }
   }
+
+
 
   const selectedDateLabel = selectedDate
     ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("en-US", {
