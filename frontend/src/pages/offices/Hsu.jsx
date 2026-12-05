@@ -36,17 +36,23 @@ function Calendar({ selectedDate, onSelectDate }) {
       <div className="hsu-weekdays">
         {["S", "M", "T", "W", "T", "F", "S"].map((day, i) => <span key={`weekday-${day}-${i}`}>{day}</span>)}
       </div>
-      <div className="hsu-calendar-days">
-        {days.map((day, i) => {
-          if (day === null) return <span key={`empty-cell-${i}`} />;
-          const date = new Date(year, month, day); const disabled = date < today;
+           <div className="hsu-calendar-days">
+        {days.map((day, index) => {
+          if (day === null) return <span key={`hsu-empty-cell-${index}`} />;
+          const date = new Date(year, month, day); 
+          date.setHours(0, 0, 0, 0);
+          
+          const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+          const disabled = date < today || isWeekend;
+          
           return (
-            <button key={`active-day-${day}`} type="button" disabled={disabled} className={getDateKey(date) === getDateKey(selectedDate) ? "selected" : ""} onClick={() => onSelectDate(date)}>
+            <button key={`hsu-active-day-${day}`} type="button" disabled={disabled} className={getDateKey(date) === getDateKey(selectedDate) ? "selected" : ""} onClick={() => onSelectDate(date)}>
               {day}
             </button>
           );
         })}
       </div>
+
     </div>
   );
 }
@@ -83,13 +89,16 @@ export default function Hsu() {
   const [form, setForm] = useState({ phone: "", email: "", comments: "", lastName: "", firstName: "", course: "" });
   const selectedDateLabel = useMemo(() => formatDate(selectedDate), [selectedDate]);
 
-  useEffect(() => {
+   useEffect(() => {
     fetch("http://localhost:5000/api/admin/appointments/HSU")
       .then(res => res.json())
-      .then(data => { if (Array.isArray(data)) setAppointmentsRows(data); });
+      .then(data => { if (Array.isArray(data)) setAppointmentsRows(data); })
+      .catch(err => console.error("Dynamic clinic slot tracker failure:", err));
+      
     fetch("http://localhost:5000/api/slots/HSU")
       .then(res => res.json())
-      .then(data => { if (Array.isArray(data)) setTimeSlots(data); });
+      .then(data => { if (Array.isArray(data)) setTimeSlots(data); })
+      .catch(err => console.error("Database slots load failure:", err));
   }, [selectedDate]);
 
   function chooseService(s) { 

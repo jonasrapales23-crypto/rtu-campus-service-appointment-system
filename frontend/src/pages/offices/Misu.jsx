@@ -68,17 +68,24 @@ function Calendar({ selectedDate, onSelectDate }) {
       <div className="hsu-weekdays">
         {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
       </div>
-      <div className="hsu-calendar-days">
+         <div className="hsu-calendar-days">
         {days.map((day, index) => {
-          if (!day) return <span key={`empty-${index}`} />;
-          const date = new Date(year, month, day);
-          const disabled = date < today;
+          if (!day) return <span key={`misu-empty-day-${index}`} />;
+          const date = new Date(year, month, day); 
+          date.setHours(0, 0, 0, 0);
+          
+          const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+          const disabled = date < today || isWeekend;
           const selected = getDateKey(date) === getDateKey(selectedDate);
+          
           return (
-            <button key={day} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>{day}</button>
+            <button key={`misu-active-day-${day}`} type="button" disabled={disabled} className={selected ? "selected" : ""} onClick={() => onSelectDate(date)}>
+              {day}
+            </button>
           );
         })}
       </div>
+
     </div>
   );
 }
@@ -164,19 +171,17 @@ export default function Misu() {
       ? form.requestType === "replacement" ? "Replacement ID" : "First-time ID"
       : "";
 
-  useEffect(() => {
+   useEffect(() => {
     fetch("http://localhost:5000/api/admin/appointments/MISU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setAppointmentsRows(data); })
       .catch((err) => console.error("Dynamic student slot tracker error:", err));
-  }, [selectedDate]);
-
-  useEffect(() => {
+      
     fetch("http://localhost:5000/api/slots/MISU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setTimeSlots(data); })
       .catch((err) => console.error("Database slots load crash:", err));
-  }, []);
+  }, [selectedDate]);
 
   function chooseService(service) {
     setSelectedService(service);

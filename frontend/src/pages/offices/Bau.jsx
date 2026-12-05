@@ -333,7 +333,7 @@ function PickupCalendar({
               ))}
             </div>
 
-            <div className="hsu-calendar-days">
+                        <div className="hsu-calendar-days">
               {days.map((day, index) => {
                 if (!day) {
                   return <span key={`empty-${index}`} />;
@@ -343,7 +343,8 @@ function PickupCalendar({
                 date.setHours(0, 0, 0, 0);
 
                 const dateKey = formatDate(date);
-                const disabled = date < today;
+                const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+                const disabled = date < today || isWeekend;
 
                 return (
                   <button
@@ -361,6 +362,7 @@ function PickupCalendar({
                 );
               })}
             </div>
+
           </div>
         </div>
 
