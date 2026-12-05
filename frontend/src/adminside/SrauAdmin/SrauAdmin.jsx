@@ -207,7 +207,6 @@ export default function SrauAdmin() {
 
            setNotice("Committing walk-in registration to core database tables...");
       
-      // FIXED: Forces live standard 12-hour values into your registration queries
       const activeSystemDateObj = new Date();
       let hourVal = activeSystemDateObj.getHours();
       const minuteVal = String(activeSystemDateObj.getMinutes()).padStart(2, "0");
@@ -424,7 +423,6 @@ export default function SrauAdmin() {
           <section className="misu-panel">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
               <h2 style={{ margin: 0 }}>Registrar Fixed Fees and Stamps</h2>
-              {/* FIXED: Single action trigger fires your two original functions sequentially, was two buttons before */}
               <button 
                 className="misu-btn" 
                 type="button" 

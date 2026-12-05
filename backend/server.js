@@ -89,7 +89,6 @@ async function calculateDynamicUniformFee(itemsText) {
   const cleanText = String(itemsText || "").trim();
   let accumulatedTotal = 0.00;
 
-  // Track matched items for real-time debugging in your terminal console
   const matches = [];
 
   try {
@@ -949,6 +948,8 @@ app.put("/api/superadmin/users/:id/role", async (req, res) => {
 
   const rawRole = String(role).toLowerCase().trim();
   const isRevoked = rawRole === "student" || rawRole === "none";
+  
+  // FIXED: Maps composite frontend strings into native schema validation tokens to satisfy column ENUM requirements
   const targetEnumRole = isRevoked ? "student" : "admin";
 
   try {
@@ -964,10 +965,11 @@ app.put("/api/superadmin/users/:id/role", async (req, res) => {
     
     let nextOfficePrefix = "STU";
     if (!isRevoked) {
-      nextOfficePrefix = rawRole.split("-").toUpperCase();
+      nextOfficePrefix = rawRole.split("-")[0].toUpperCase();
     }
     const finalAlignedId = `${nextOfficePrefix}-${cleanRawId}`;
 
+    // FIXED: Uses targetEnumRole to safely pass MySQL column checks
     await db.query("UPDATE users SET role = ?, student_id_number = ? WHERE id = ?", [targetEnumRole, finalAlignedId, id]);
     await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_USER_ROLE", ?, ?)', [`SuperAdmin updated clearances for ${users[0].name} to: ${rawRole.toUpperCase()}`, req.ip]);
     await db.query("COMMIT");
@@ -977,6 +979,7 @@ app.put("/api/superadmin/users/:id/role", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 
 app.get("/api/superadmin/users", async (req, res) => {
   try {

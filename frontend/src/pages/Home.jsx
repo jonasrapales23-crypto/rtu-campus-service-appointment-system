@@ -17,7 +17,6 @@ export default function Home() {
   useEffect(() => {
     const officeNames = ["HSU", "SRAU", "MISU", "BAU"];
     
-    // Queries individual status flags directly from your live Express database routes
     Promise.all(
       officeNames.map(code => 
         fetch(`http://localhost:5000/api/superadmin/offices/${code}/status`)

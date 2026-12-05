@@ -52,7 +52,7 @@ function formatAppointment(item) {
   if (!isUniformSelectionText && (!cleanService || cleanService === "Books" || cleanService === "General Service" || cleanService === "Campus Service")) {
     cleanService = cachedService || (activeOffice === "HSU" ? "Medical Assessment (Freshmen)" : activeOffice === "SRAU" ? "Transcript of Records" : "Books");
   }
-  
+
   const serviceCodes = {
     "Medical Assessment (Freshmen)": "MAF", "Medical Assessment for Freshmen": "MAF",
     "Dental Examination (Freshmen)": "DEF", "Dental Examination for Freshmen": "DEF",
@@ -154,7 +154,6 @@ export async function getAppointment(id) {
 
 
 export async function createAppointment(payload) {
-  // Grab the exact student credentials stored in your browser local storage tabs
   const cleanStudentNum = localStorage.getItem("studentNumber") || "";
   const cleanProfileName = localStorage.getItem("profileName") || "";
 

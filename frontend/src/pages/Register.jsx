@@ -8,7 +8,6 @@ export default function Register() {
   const [message, setMessage] = useState("");
   const [revealPass, setRevealPass] = useState(false);
 
-  // Handles and coordinates form submission data strings directly with your Express server
   async function handleRegister(event) {
     event.preventDefault();
     setMessage("");
@@ -25,7 +24,6 @@ export default function Register() {
     const studentNumber = String(formData.get("studentNumber") || "").trim();
     const password = String(formData.get("password") || "");
 
-    // Structure properties cleanly to fit your backend registration schema guidelines
     const payload = {
       studentNumber,
       fullName,

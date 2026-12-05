@@ -23,7 +23,6 @@ export default function Search() {
 
     setLoading(true);
     
-    // Connect directly to your FastAPI nlp-service running on port 8000
     fetch("http://localhost:8000/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -36,7 +35,6 @@ export default function Search() {
       .then((data) => {
         setIsConfident(data.confident);
         
-        // Map the model's text classifications back to your application's service options catalog assets
         if (data.results && data.results.length > 0) {
           const mappedAssets = data.results.map((nlpItem) => {
             const staticCatalogMatches = searchServices(nlpItem.service);
@@ -49,7 +47,6 @@ export default function Search() {
               path: "/home",
               mode: "booked"
             };
-            // Inject the dynamic model confidence rating directly onto your layout view properties matrix
             return { ...basicFallbackMatch, aiConfidence: nlpItem.confidence };
           });
           setNlpResults(mappedAssets);
@@ -59,7 +56,6 @@ export default function Search() {
       })
       .catch((err) => {
         console.warn("[NLP Search Fallback] Python engine down. Reverting to local text index patterns:", err);
-        // Fallback gracefully to your native local filter script to ensure 100% demo uptime
         setNlpResults(searchServices(urlQuery));
         setIsConfident(false);
       })
