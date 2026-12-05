@@ -1,8 +1,10 @@
 // PART 1 OF 3: INITIALIZATION, TIME UTILITIES, AND DATA PARSERS
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import db from "./db.js";
 import crypto from "crypto";
+
 
 const app = express();
 const PORT = 5000;
@@ -39,6 +41,16 @@ function formatDbTimeTo12Hour(dbTimeStr) {
   const ampm = h >= 12 ? "PM" : "AM";
   const displayHours = h % 12 === 0 ? 12 : h % 12;
   return `${String(displayHours).padStart(2, "0")}:${m} ${ampm}`;
+}
+
+  function to24Hour(t) {
+  const s = String(t || "").trim().toUpperCase();
+  const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  if (m[3] === "PM" && h < 12) h += 12;
+  if (m[3] === "AM" && h === 12) h = 0;
+  return `${String(h).padStart(2, "0")}:${m[2]}:00`;
 }
 
 function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode) {
@@ -409,7 +421,7 @@ app.get("/api/appointments/count", async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT COUNT(*) as count FROM appointments a WHERE ${clause} AND a.appointment_date = ? AND a.time_slot = ? AND a.status != 'cancelled'`,
-      [date, time]
+      [date, to24Hour(time) || time]
     );
     res.json({ count: rows?.[0]?.count || 0 });
   } catch (err) {
@@ -429,7 +441,7 @@ app.post("/api/appointments", async (req, res) => {
     let cleanOffice = officeCode || req.body.officeCode || req.body.department || "GENERAL";
     const cleanService = service || req.body.service || req.body.config?.service || "Books Collection";
     const cleanDate = date || req.body.appointment_date || req.body.appointmentDate || "2026-12-01";
-    const cleanTime = time || req.body.time_slot || req.body.timeSlot || "09:00 AM";
+    const cleanTime = to24Hour(time || req.body.time_slot || req.body.timeSlot || "09:00 AM") || "09:00:00";
 
     const [users] = await db.query("SELECT * FROM users WHERE student_id_number = ?", [studentProgram]);
     let userId;
@@ -559,13 +571,6 @@ app.post("/auth/login", async (req, res) => {
   if (!username || !password) return res.status(400).json({ error: "Please enter your identification credentials and password." });
   const cleanUser = String(username).trim();
 
-  if (cleanUser === "2024-100400" && password === "student123") {
-    return res.json({
-      role: "student",
-      officeCode: null,
-      user: { id: 99, name: "Juan Dela Cruz", studentNumber: "2024-100400", email: "student.test@rtu.edu.ph" }
-    });
-  }
 
   const adminAccounts = {
     "SrauAdmin": { role: "srau-admin", officeCode: "SRAU", name: "Registrar Records Head" },
@@ -576,7 +581,7 @@ app.post("/auth/login", async (req, res) => {
   };
 
   if (adminAccounts[cleanUser]) {
-    if (password === "Admin") {
+    if (process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD) {
       return res.json({
         role: adminAccounts[cleanUser].role,
         officeCode: adminAccounts[cleanUser].officeCode,
