@@ -8,7 +8,9 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  port: 3306 // Default MySQL port
+  port: 3306, // Default MySQL port
+  timezone: "+08:00",
+  dateStrings: true
 });
 
 export default pool;

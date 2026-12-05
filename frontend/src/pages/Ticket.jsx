@@ -146,9 +146,30 @@ export default function Ticket() {
             <br />
             {appointment?.student?.name || "Student"} · {appointment?.student?.program || "CCSAS"}
             <br />
-            {isPickup ? "Pickup" : "Appointment"}:{" "}
-            {appointment?.date ? formatDate(parseDateKey(appointment.date)) : "Wed, Dec 2, 2026"} ·{" "}
+                         {isPickup ? "Pickup" : "Appointment"}:{" "}
+            {appointment?.date 
+              ? (() => {
+                  const cleanStr = String(appointment.date).split("T")[0].trim();
+                  const parts = cleanStr.split("-");
+                  if (parts.length !== 3) return appointment.date;
+                  
+                  const yearVal = parts[0];
+                  const monthIdx = parseInt(parts[1], 10) - 1;
+                  const dayVal = parseInt(parts[2], 10);
+                  
+                  const monthNames = [
+                    "Jan", "Feb", "Mar", "Apr", "May", "Jun", 
+                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+                  ];
+                  
+                  const tempDate = new Date(yearVal, monthIdx, dayVal, 12, 0, 0);
+                  const dayName = tempDate.toLocaleDateString("en-US", { weekday: "short" });
+                  
+                  return `${dayName}, ${monthNames[monthIdx]} ${dayVal}, ${yearVal}`;
+                })()
+              : "Mon, Dec 7, 2026"} ·{" "}
             {appointment.time}
+
             {appointment.receiverName && (
               <>
                 {" "}
