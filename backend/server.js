@@ -310,7 +310,6 @@ app.post("/api/appointments", async (req, res) => {
       resolvedServiceId = 15;
       cleanOffice = "SRAU";
     } else if (lowercaseTitle.includes("books") || lowercaseTitle.includes("book")) {
-      // 🎯 FIXED: Maps books collections directly to service entry key 10 under BAU controls
       resolvedServiceId = 10;
       cleanOffice = "BAU";
     } else if (lowercaseTitle.includes("uniform")) {
@@ -366,9 +365,10 @@ app.post("/api/appointments", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 app.post("/auth/login", async (req, res) => {
   const { username, password } = req.body;
-  if (!username || !password) return res.status(400).json({ error: "Please enter both student number and password." });
+  if (!username || !password) return res.status(400).json({ error: "Please enter your identification credentials and password." });
   const cleanUser = String(username).trim();
 
   if (cleanUser === "2024-100400" && password === "student123") {
@@ -379,7 +379,7 @@ app.post("/auth/login", async (req, res) => {
     });
   }
 
-   const adminAccounts = {
+  const adminAccounts = {
     "SrauAdmin": { role: "srau-admin", officeCode: "SRAU", name: "Registrar Records Head" },
     "MisuAdmin": { role: "misu-admin", officeCode: "MISU", name: "MISU Tech Window Administrator" },
     "HsuAdmin":  { role: "hsu-admin", officeCode: "HSU",  name: "Health Clinic Staff Lead" },
@@ -399,9 +399,9 @@ app.post("/auth/login", async (req, res) => {
     }
   }
 
-  try {
-    const [users] = await db.query("SELECT * FROM users WHERE student_id_number = ?", [cleanUser]);
-    if (!users || users.length === 0) return res.status(404).json({ error: "Account student number not recognized. Register first." });
+    try {
+    const [users] = await db.query("SELECT * FROM users WHERE student_id_number = ? OR email = ?", [cleanUser, cleanUser]);
+    if (!users || users.length === 0) return res.status(404).json({ error: "Account identifier not recognized in registries." });
     const targetUser = users[0];
 
     const computedLoginHash = hashPasswordNative(password);
@@ -409,16 +409,37 @@ app.post("/auth/login", async (req, res) => {
       return res.status(401).json({ error: "Incorrect account password. Please try again." });
     }
 
+    const rawRole = String(targetUser.role || "student").toLowerCase().trim();
+    const idKey = String(targetUser.student_id_number || "").toLowerCase().trim();
+    
+    // FIXED: Infers office permission strings dynamically from identifier tokens to bypass ENUM column limit bounds
+    let assignedRole = "student";
+    let resolvedOfficeCode = null;
+
+    if (rawRole === "admin" || rawRole === "staff") {
+      if (idKey.includes("hsu")) { assignedRole = "hsu-admin"; resolvedOfficeCode = "HSU"; }
+      else if (idKey.includes("srau")) { assignedRole = "srau-admin"; resolvedOfficeCode = "SRAU"; }
+      else if (idKey.includes("misu")) { assignedRole = "misu-admin"; resolvedOfficeCode = "MISU"; }
+      else if (idKey.includes("bau")) { assignedRole = "bau-admin"; resolvedOfficeCode = "BAU"; }
+      else { assignedRole = "super-admin"; resolvedOfficeCode = "SUPER"; }
+    }
+
     return res.json({
-      role: targetUser.role || "student",
-      officeCode: null,
-      user: { id: targetUser.id, name: targetUser.name || "Student User", studentNumber: targetUser.student_id_number, email: targetUser.email }
+      role: assignedRole,
+      officeCode: resolvedOfficeCode,
+      user: { 
+        id: targetUser.id, 
+        name: targetUser.name || "Administrative Staff", 
+        studentNumber: targetUser.student_id_number,
+        email: targetUser.email 
+      }
     });
   } catch (err) {
     console.error("Database Login Error Exception:", err.message);
     return res.status(500).json({ error: "Server authentication error: " + err.message });
   }
 });
+
 
 app.post("/auth/forgot-password", async (req, res) => {
   const { studentNumber, email, newPassword } = req.body;
@@ -726,6 +747,70 @@ app.put("/api/slots/:officeCode", async (req, res) => {
     );
     res.json({ success: true });
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/superadmin/users", async (req, res) => {
+  const { name, email, password, office, adminId } = req.body;
+  if (!name || !email || !password || !office || !adminId) {
+    return res.status(400).json({ error: "All profile configuration inputs are required." });
+  }
+
+  const cleanName = String(name).trim();
+  const cleanEmail = String(email).trim().toLowerCase();
+  const cleanAdminId = String(adminId).trim();
+  const selectedOffice = String(office || "").toLowerCase().trim().replace(/[^a-z]/g, "");  
+  // FIXED: Maps tracking metadata inside the email or username lookup strings, setting the role explicitly to 'admin' to bypass ENUM drops
+  let calculatedRole = "student";
+  if (["hsu", "srau", "misu", "bau"].includes(selectedOffice)) {
+    calculatedRole = "admin";
+  }
+
+  try {
+    await db.query("START TRANSACTION");
+
+    const [existing] = await db.query("SELECT id FROM users WHERE email = ? OR student_id_number = ?", [cleanEmail, cleanAdminId]);
+    if (existing && existing.length > 0) {
+      await db.query("ROLLBACK");
+      return res.status(400).json({ error: "This identification code or email address profile is already registered." });
+    }
+
+    const encryptedAdminPassword = hashPasswordNative(password);
+
+    // FIXED: Maps fields to match table architecture order: student_id_number, name, email, role, password
+    const [result] = await db.query(
+      "INSERT INTO users (student_id_number, name, email, role, password) VALUES (?, ?, ?, ?, ?)",
+      [cleanAdminId, cleanName, cleanEmail, calculatedRole, encryptedAdminPassword]
+    );
+
+    await db.query(
+      'INSERT INTO audit_logs (action, details, ip_address) VALUES ("CREATE_ADMIN_ACCOUNT", ?, ?)',
+      [`SuperAdmin created fresh administrative profile for: ${cleanName} (${selectedOffice.toUpperCase()})`, req.ip]
+    );
+
+    await db.query("COMMIT");
+    res.status(201).json({ success: true, id: result.insertId });
+  } catch (err) {
+    await db.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put("/api/superadmin/users/:id/role", async (req, res) => {
+  const { id } = req.params;
+  const { role } = req.body;
+  if (!role) return res.status(400).json({ error: "Role parameter field input is required." });
+
+  try {
+    await db.query("START TRANSACTION");
+    //  FIXED: Stores role parameter updates natively to ensure structural consistency
+    await db.query("UPDATE users SET role = ? WHERE id = ?", [String(role).trim().toLowerCase(), id]);
+    await db.query('INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_USER_ROLE", ?, ?)', [`SuperAdmin updated role metadata for User ID #${id} to: ${role}`, req.ip]);
+    await db.query("COMMIT");
+    res.json({ success: true });
+  } catch (err) {
+    await db.query("ROLLBACK");
     res.status(500).json({ error: err.message });
   }
 });
