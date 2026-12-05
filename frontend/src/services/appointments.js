@@ -47,7 +47,12 @@ function formatAppointment(item) {
   if (!cleanService || cleanService === "Books" || cleanService === "General Service" || cleanService === "Campus Service") {
     cleanService = cachedService || (activeOffice === "HSU" ? "Medical Assessment (Freshmen)" : activeOffice === "SRAU" ? "Transcript of Records" : "Books");
   }
+ const isUniformSelectionText = String(cleanService).toLowerCase().includes("polo:") || String(cleanService).toLowerCase().includes("blouse:") || String(cleanService).toLowerCase().includes("pants:");
 
+  if (!isUniformSelectionText && (!cleanService || cleanService === "Books" || cleanService === "General Service" || cleanService === "Campus Service")) {
+    cleanService = cachedService || (activeOffice === "HSU" ? "Medical Assessment (Freshmen)" : activeOffice === "SRAU" ? "Transcript of Records" : "Books");
+  }
+  
   const serviceCodes = {
     "Medical Assessment (Freshmen)": "MAF", "Medical Assessment for Freshmen": "MAF",
     "Dental Examination (Freshmen)": "DEF", "Dental Examination for Freshmen": "DEF",

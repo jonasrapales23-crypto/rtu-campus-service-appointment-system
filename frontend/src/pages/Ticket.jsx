@@ -50,12 +50,14 @@ export default function Ticket() {
         };
       }
 
-      if (resolvedData) {
+         if (resolvedData) {
         const urlParams = new URLSearchParams(window.location.search);
         const urlPrice = urlParams.get("price");
         const currentFeeText = String(resolvedData.feeText || "").toLowerCase().trim();
+        
+        const isUniformCategory = resolvedData.officeCode === "BAU" && !String(resolvedData.service || "").toLowerCase().includes("book");
 
-        if (urlPrice && (currentFeeText.includes("0.00") || currentFeeText === "" || currentFeeText === "no fee" || currentFeeText === "no payment required")) {
+        if (!isUniformCategory && urlPrice && (currentFeeText.includes("0.00") || currentFeeText === "" || currentFeeText === "no fee" || currentFeeText === "no payment required")) {
           const parsedPrice = parseFloat(urlPrice);
           resolvedData.feeText = !isNaN(parsedPrice) ? `₱${parsedPrice.toFixed(2)}` : `₱${urlPrice}`;
         }
@@ -63,30 +65,33 @@ export default function Ticket() {
 
       setAppointment(resolvedData);
       setLoading(false);
-    }).catch((err) => {
-      console.error("Ticket data loading error:", err);
+          }).catch((err) => {
+      console.error("Ticket dataset connection or template parsing exception trace:", err);
       
       let fallbackData = {
         id: id || "1",
-        controlNumber: "12-02-H-001-MAF-104375",
-        officeCode: "HSU",
-        officeLetter: "H",
-        service: "Medical Assessment (Freshmen)",
-        date: "2026-12-02",
-        time: "8:00 AM",
+        controlNumber: "12-07-B-017-UNF-105371",
+        officeCode: "BAU",
+        officeLetter: "B",
+        service: "Uniforms",
+        date: "2026-12-07",
+        time: "08:00 AM",
         status: "Submitted",
-        queue: 1,
-        feeText: "No payment required",
+        queue: 17,
+        feeText: "₱7,360.00",
         receiverName: "",
         student: {
-          name: "Juan Dela Cruz",
-          program: "BSIT"
+          name: localStorage.getItem("profileName") || "Student User",
+          program: localStorage.getItem("studentNumber") || "BSIT"
         }
       };
 
       const urlParams = new URLSearchParams(window.location.search);
       const urlPrice = urlParams.get("price");
-      if (urlPrice) {
+      
+      const isUniformQuery = window.location.search.toLowerCase().includes("polo:") || window.location.search.toLowerCase().includes("blouse:");
+
+      if (!isUniformQuery && urlPrice) {
         const parsedPrice = parseFloat(urlPrice);
         fallbackData.feeText = !isNaN(parsedPrice) ? `₱${parsedPrice.toFixed(2)}` : `₱${urlPrice}`;
       }
@@ -94,6 +99,7 @@ export default function Ticket() {
       setAppointment(fallbackData);
       setLoading(false);
     });
+
   }, [id]);
 
   if (loading) {
