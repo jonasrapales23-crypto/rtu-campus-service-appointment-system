@@ -1,16 +1,17 @@
 import datetime as dt
 import io
-from PIL import Image
 from typing import List, Optional
 
 import joblib
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware  # IMPORTED MIDDLEWARE CONSTRAINTS MATRIX
-from pydantic import BaseModel
+from PIL import Image
+from pydantic import BaseModel, Field
 
-from email_check import check_email
-from forecast import make_forecast
 from doc_check import check_document
+from email_check import check_email
+from email_otp import generate_and_send_otp, verify_otp
+from forecast import make_forecast
 
 app = FastAPI(title="RTU-CCSAS NLP Service")
 model = joblib.load("model.joblib")
@@ -25,26 +26,38 @@ app.add_middleware(
     allow_headers=["*"],  # Permits Content-Type and custom validation payload parameters
 )
 
+
 class Query(BaseModel):
     text: str
+
 
 class EmailQuery(BaseModel):
     email: str
     first_name: Optional[str] = None
     last_name: Optional[str] = None
 
+
+class VerifyOtpRequest(BaseModel):
+    email: str
+    code: str = Field(..., min_length=6, max_length=6)
+
+
 class Point(BaseModel):
     date: dt.date
     count: int
+
 
 class ForecastQuery(BaseModel):
     history: List[Point]
     days_ahead: int = 7
     capacity: Optional[int] = None
 
+
 @app.get("/")
 def home():
     return {"status": "ok"}
+
+
 @app.post("/search")
 def search(q: Query):
     text = q.text.lower().strip()
@@ -67,6 +80,31 @@ def check_email_endpoint(q: EmailQuery):
     return check_email(q.email, q.first_name, q.last_name)
 
 
+@app.post("/send-verification")
+def send_verification_endpoint(payload: EmailQuery):
+    result = check_email(payload.email, payload.first_name, payload.last_name)
+
+    if result["verdict"] == "reject":
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "Email rejected by local validation",
+                "validation": result,
+            },
+        )
+
+    otp_info = generate_and_send_otp(result["email"], payload.first_name)
+    return {
+        "validation": result,
+        "otp": otp_info,
+    }
+
+
+@app.post("/verify-code")
+def verify_code_endpoint(payload: VerifyOtpRequest):
+    return verify_otp(payload.email, payload.code)
+
+
 @app.post("/forecast")
 def forecast_endpoint(q: ForecastQuery):
     if len(q.history) < 7:
@@ -80,7 +118,9 @@ def forecast_endpoint(q: ForecastQuery):
         "forecast": make_forecast(history, q.days_ahead, q.capacity),
     }
 
+
 MAX_BYTES = 5 * 1024 * 1024
+
 
 @app.post("/verify-document")
 def verify_document(
@@ -89,7 +129,9 @@ def verify_document(
     file: UploadFile = File(...),
 ):
     if expected not in ("valid_id", "authorization letter"):
-        raise HTTPException(status_code=400, detail="expected must be valid_id or authorization letter")
+        raise HTTPException(
+            status_code=400, detail="expected must be valid_id or authorization letter"
+        )
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="File is larger than 5MB")
