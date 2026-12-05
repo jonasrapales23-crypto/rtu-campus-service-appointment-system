@@ -205,12 +205,23 @@ export default function SrauAdmin() {
         return;
       }
 
-      setNotice("Committing walk-in registration to core database tables...");
+           setNotice("Committing walk-in registration to core database tables...");
+      
+      // FIXED: Forces live standard 12-hour values into your registration queries
+      const activeSystemDateObj = new Date();
+      let hourVal = activeSystemDateObj.getHours();
+      const minuteVal = String(activeSystemDateObj.getMinutes()).padStart(2, "0");
+      const ampmMarker = hourVal >= 12 ? "PM" : "AM";
+      hourVal = hourVal % 12;
+      hourVal = hourVal ? hourVal : 12;
+      const computedSlotTimeString = `${String(hourVal).padStart(2, "0")}:${minuteVal} ${ampmMarker}`;
+
       await createAppointment({
         officeCode: "SRAU",
         service: walkIn.service,
         date: selectedDate,
-        time: "Walk-in",
+        // FIXED: Overwrites the time string field with the calculated clock signature
+        time: computedSlotTimeString,
         student_id_number: cleanStudentNumber,
         studentNumber: cleanStudentNumber,
         name: verifyData.name,
@@ -220,6 +231,7 @@ export default function SrauAdmin() {
         feeText: "0.00",
         type: "Walk-in"
       });
+
 
       setWalkIn({ student: "", number: "", program: "BSIT", service: services[0]?.name || "Transcript of Records" });
       setModal(null);

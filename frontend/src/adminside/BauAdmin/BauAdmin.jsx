@@ -177,20 +177,25 @@ export default function BauAdmin() {
 
       setNotice("Committing transaction to active appointment rows...");
       
+      const activeSystemDateObj = new Date();
+      let hourVal = activeSystemDateObj.getHours();
+      const minuteVal = String(activeSystemDateObj.getMinutes()).padStart(2, "0");
+      const ampmMarker = hourVal >= 12 ? "PM" : "AM";
+      hourVal = hourVal % 12;
+      hourVal = hourVal ? hourVal : 12;
+      const computedSlotTimeString = `${String(hourVal).padStart(2, "0")}:${minuteVal} ${ampmMarker}`;
+
       await createAppointment({
         officeCode: "BAU",
         service: walkIn.product,
         date: selectedDate,
-        time: "Walk-in",
-        
-        // Maps keys to force overwrite the session context variables
+        // FIXED: Replaced static text with the computed operational timestamp signature string
+        time: computedSlotTimeString,
         student_id_number: cleanStudentNumber,
         studentNumber: cleanStudentNumber,
-        
         name: verifyData.name,
         profileName: verifyData.name,
         studentName: verifyData.name,
-        
         student: { 
           name: verifyData.name, 
           program: walkIn.program,

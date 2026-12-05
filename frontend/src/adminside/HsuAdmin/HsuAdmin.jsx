@@ -105,7 +105,7 @@ export default function HsuAdmin() {
       setNotice("Enter the student's name and student number first.");
       return;
     }
-    try {
+      try {
       setNotice("Verifying identity against database registry...");
       const verifyRes = await fetch(`http://localhost:5000/api/superadmin/validate-student/${cleanStudentNumber}`);
       const verifyData = await verifyRes.json();
@@ -114,11 +114,29 @@ export default function HsuAdmin() {
         return;
       }
 
+      // FIXED: Generates standard timestamp parameters dynamically for clinic logging records
+      const activeSystemDateObj = new Date();
+      let hourVal = activeSystemDateObj.getHours();
+      const minuteVal = String(activeSystemDateObj.getMinutes()).padStart(2, "0");
+      const ampmMarker = hourVal >= 12 ? "PM" : "AM";
+      hourVal = hourVal % 12;
+      hourVal = hourVal ? hourVal : 12;
+      const computedSlotTimeString = `${String(hourVal).padStart(2, "0")}:${minuteVal} ${ampmMarker}`;
+
       await createAppointment({
-        officeCode: "HSU", service: walkIn.service, date: selectedDate, time: "Walk-in",
-        student_id_number: cleanStudentNumber, studentNumber: cleanStudentNumber,
-        name: verifyData.name, profileName: verifyData.name, studentName: verifyData.name,
-        student: { name: verifyData.name, program: walkIn.program, number: cleanStudentNumber }, feeText: "No payment required", type: "Walk-in"
+        officeCode: "HSU", 
+        service: walkIn.service, 
+        date: selectedDate, 
+        // FIXED: Direct time variable string assignment bypasses invalid formats
+        time: computedSlotTimeString,
+        student_id_number: cleanStudentNumber, 
+        studentNumber: cleanStudentNumber,
+        name: verifyData.name, 
+        profileName: verifyData.name, 
+        studentName: verifyData.name,
+        student: { name: verifyData.name, program: walkIn.program, number: cleanStudentNumber }, 
+        feeText: "No payment required", 
+        type: "Walk-in"
       });
       setWalkIn({ student: "", number: "", program: "BSIT", service: "Medical Consultation" });
       setModal(null); setSection("Bookings"); setNotice(`Walk-in added to queue for ${verifyData.name}.`);

@@ -173,11 +173,22 @@ export default function MisuAdmin() {
       }
 
       setNotice("Committing walk-in registration to core database tables...");
+      
+      // FIXED: Extracts current clock boundaries cleanly to prevent grid layout breaks
+      const activeSystemDateObj = new Date();
+      let hourVal = activeSystemDateObj.getHours();
+      const minuteVal = String(activeSystemDateObj.getMinutes()).padStart(2, "0");
+      const ampmMarker = hourVal >= 12 ? "PM" : "AM";
+      hourVal = hourVal % 12;
+      hourVal = hourVal ? hourVal : 12;
+      const computedSlotTimeString = `${String(hourVal).padStart(2, "0")}:${minuteVal} ${ampmMarker}`;
+
       await createAppointment({
         officeCode: "MISU",
         service: draft.service || "Registration Form",
         date: selectedDate,
-        time: "Walk-in",
+        // FIXED: Passes standardized layout parameter tokens securely
+        time: computedSlotTimeString,
         student_id_number: cleanStudentNumber,
         studentNumber: cleanStudentNumber,
         name: verifyData.name,

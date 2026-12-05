@@ -184,6 +184,7 @@ function resolveOfficeByServiceId(serviceId) {
   return "HSU";
 }
 // PART 2 OF 10: USER APPOINTMENT FETCHING AND DATA FORMATTING APIS
+// PART 2 OF 10: USER APPOINTMENT FETCHING AND DATA FORMATTING APIS
 app.get("/api/appointments", async (req, res) => {
   const { studentNumber, userId } = req.query;
   const hasNoStudentNumber = !studentNumber || studentNumber === "undefined" || studentNumber === "null" || !studentNumber.trim();
@@ -217,7 +218,7 @@ app.get("/api/appointments", async (req, res) => {
           WHEN a.service_id = 4 THEN COALESCE(sub.fee_amount, 0) + COALESCE(CAST(s.fee_text AS DECIMAL(10,2)), 0)
           ELSE COALESCE(sub.fee_amount, s.fee_text, 0)
         END AS feeText,
-        IFNULL(SUBSTRING_INDEX(sub.sub_service_name, ' ', 1), 'BAU-BK') AS trueItemCode,
+        IFNULL(TRIM(SUBSTRING_INDEX(sub.sub_service_name, ' ', 1)), 'BAU-BK') AS trueItemCode,
         u.name AS student_name,
         u.student_id_number AS student_program
       FROM appointments a
@@ -225,15 +226,15 @@ app.get("/api/appointments", async (req, res) => {
       LEFT JOIN offices o ON s.office_id = o.id
       LEFT JOIN users u ON a.student_id = u.id
       LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND (
-        a.sub_service_text LIKE CONCAT('%', sub.sub_service_name, '%') OR 
-        sub.sub_service_name LIKE CONCAT('%', a.sub_service_text, '%')
+        a.sub_service_text LIKE CONCAT('%', TRIM(SUBSTRING_INDEX(sub.sub_service_name, '—', -1)), '%') OR
+        TRIM(SUBSTRING_INDEX(sub.sub_service_name, '—', -1)) LIKE CONCAT('%', a.sub_service_text, '%')
       )
       ${queryClause}
       GROUP BY a.id
       ORDER BY a.id DESC
     `, [queryParam]);
 
-            const formatted = await Promise.all(appointments.map(async (r) => {
+    const formatted = await Promise.all(appointments.map(async (r) => {
       const isBook = parseInt(r.service_id) === 10;
       const isUniform = parseInt(r.service_id) === 11 || String(r.service).toLowerCase().includes("polo:") || String(r.service).toLowerCase().includes("blouse:") || String(r.service).toLowerCase().includes("pants:");
       const passCode = isBook ? r.trueItemCode : null;
@@ -260,6 +261,7 @@ app.get("/api/appointments", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
 // PART 3 OF 10: ADMINISTRATIVE BACKEND DATA VIEW ROUTE FOR OFFICE DISPATCHERS
 app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   const { officeCode } = req.params;
@@ -291,6 +293,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
         IFNULL(a.sub_service_text, s.service_name) AS product,
         IFNULL(a.sub_service_text, s.service_name) AS service,
         COALESCE(sub.fee_amount, s.fee_text) AS fee,
+        IFNULL(TRIM(SUBSTRING_INDEX(sub.sub_service_name, ' ', 1)), 'BAU-BK') AS trueItemCode,
         u.name AS student,
         u.student_id_number AS number,
         u.student_id_number AS program
@@ -298,16 +301,18 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
       LEFT JOIN services s ON a.service_id = s.id
       LEFT JOIN users u ON a.student_id = u.id
       LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND (
-        a.sub_service_text LIKE CONCAT('%', sub.sub_service_name, '%') OR 
-        sub.sub_service_name LIKE CONCAT('%', a.sub_service_text, '%')
+        a.sub_service_text LIKE CONCAT('%', TRIM(SUBSTRING_INDEX(sub.sub_service_name, '—', -1)), '%') OR 
+        TRIM(SUBSTRING_INDEX(sub.sub_service_name, '—', -1)) LIKE CONCAT('%', a.sub_service_text, '%')
       )
       WHERE ${relationalRangeClause}
       GROUP BY a.id
       ORDER BY a.id DESC
     `);
     
-            const formatted = await Promise.all(appointments.map(async (r) => {
+    const formatted = await Promise.all(appointments.map(async (r) => {
+      const isBook = parseInt(r.service_id) === 10;
       const isUniform = parseInt(r.service_id) === 11 || String(r.service).toLowerCase().includes("polo:") || String(r.service).toLowerCase().includes("blouse:") || String(r.service).toLowerCase().includes("pants:");
+      const passCode = isBook ? r.trueItemCode : null;
       let finalFeeAmount = parseFloat(r.fee || 0);
       
       if (isUniform) {
@@ -315,19 +320,17 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
       }
 
       return {
-         ...r,
+        ...r,
         id: r.controlNumber || String(r.dbId),
         time: formatDbTimeTo12Hour(r.time),
         time_slot: formatDbTimeTo12Hour(r.time),
         status: resolveFrontendStatus(r.dbStatus, r.time_slot || r.time, r.receiverName),
         type: String(r.time).toLowerCase().includes("walk-in") ? "Walk-in" : "Booked",
         officeCode: targetCode,
-        details: parseAppointmentDetails(r.service_id, r.service, finalFeeAmount, null),
-       feeText: finalFeeAmount > 0 ? "₱" + finalFeeAmount.toFixed(2) : "No fee"
+        details: parseAppointmentDetails(r.service_id, r.service, finalFeeAmount, passCode),
+        feeText: finalFeeAmount > 0 ? "₱" + finalFeeAmount.toFixed(2) : "No fee"
       };
     }));
-
-
 
     res.json(formatted);
   } catch (err) {
