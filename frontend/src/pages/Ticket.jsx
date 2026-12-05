@@ -190,8 +190,6 @@ export default function Ticket() {
           {details?.type === "uniform" && (
             <div className="srau-fee-note">
               <strong>Uniform Details</strong>
-              <p>Gender: {details.gender}</p>
-
               <p>
                 <strong>School Uniform</strong>
                 <br />

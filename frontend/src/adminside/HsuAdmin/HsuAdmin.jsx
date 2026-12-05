@@ -198,21 +198,47 @@ export default function HsuAdmin() {
                   <table className="misu-table">
                     <thead><tr><th>Time</th><th>Booked</th><th>Available Balance</th></tr></thead>
                     <tbody>
-                      {slots.map(s => (
-                        <tr key={s.time}>
-                          <td>{s.time}</td>
-                          <td><strong>{s.booked}</strong> students</td>
-                          <td>
-                            {s.closed ? (
-  <span className="misu-badge hsu-neutral-badge">Closed</span>
-) : s.left === 0 ? (
-  <span className="misu-badge hsu-neutral-badge">Full</span>
-) : (
-  <span className="misu-badge hsu-neutral-badge">{s.left} left</span>
-)}
-                          </td>
-                        </tr>
-                      ))}
+                                            {/* FIXED: Computes real-time clinic visits from matching time intervals */}
+                      {slots.map(s => {
+                        const slotBookingsCount = rows.filter(r => {
+                          if (r.date !== selectedDate) return false;
+                          if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+                          const getMinutes = (tStr) => {
+                            const clean = String(tStr || "").trim().toUpperCase();
+                            const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+                            if (!match) return 0;
+                            let h = parseInt(match[1]);
+                            const m = parseInt(match[2]);
+                            const ampm = match[3];
+                            if (ampm === "PM" && h < 12) h += 12;
+                            if (!ampm && h === 4) h = 16; 
+                            return h * 60 + m;
+                          };
+
+                          return getMinutes(r.time || r.time_slot) === getMinutes(s.time);
+                        }).length;
+
+                        const capacityLimit = s.capacity ?? 12;
+                        const dynamicLeftBalance = Math.max(0, capacityLimit - slotBookingsCount);
+
+                        return (
+                          <tr key={s.time}>
+                            <td>{s.time}</td>
+                            <td><strong>{slotBookingsCount}</strong> students</td>
+                            <td>
+                              {s.closed ? (
+                                <span className="misu-badge hsu-neutral-badge">Closed</span>
+                              ) : dynamicLeftBalance === 0 ? (
+                                <span className="misu-badge hsu-neutral-badge">Full</span>
+                              ) : (
+                                <span className="misu-badge hsu-neutral-badge">{dynamicLeftBalance} left</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+
                     </tbody>
                   </table>
                 </div>

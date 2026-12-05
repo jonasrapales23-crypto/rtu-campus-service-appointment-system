@@ -49,12 +49,19 @@ function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode
   const isUniformSelection = rawText.includes("Polo:") || rawText.includes("Pants:") || rawText.includes("T-Shirt:") || rawText.includes("NSTP:");
 
   if (sId === 11 || isUniformSelection) {
-    const itemsList = rawText.replace(/\|/g, " · ");
+    const segments = rawText.split("|");
+    const schoolPart = segments[0] ? segments[0].trim() : "Standard Uniforms";
+    const pePart = segments[1] ? segments[1].trim() : "";
+    const nstpPart = segments[2] ? segments[2].trim() : "";
+
+    const hasValidNstpSize = nstpPart.toLowerCase().includes("nstp:") && !nstpPart.toLowerCase().endsWith("nstp:");
+    const combinedSchoolText = hasValidNstpSize ? `${schoolPart} · ${nstpPart}` : schoolPart;
+
     return {
       type: "uniform",
-      gender: "Student Record",
-      schoolSelections: { "Items Ordered": itemsList },
-      peSelections: {}
+      price: baseFee,
+      schoolSelections: { "Items Ordered": combinedSchoolText.replace(/·\s*$/, "").trim() },
+      peSelections: pePart && pePart.toLowerCase().trim() !== "t-shirt:" && !pePart.toLowerCase().trim().endsWith("pants:") ? { "Items Ordered": pePart } : {}
     };
   }
 
@@ -62,7 +69,7 @@ function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode
     return { 
       type: "book", 
       title: rawText, 
-      code: trueItemCode || "BAU-BK", 
+      code: trueItemCode || "BAU-B", 
       price: baseFee
     };
   }
@@ -76,6 +83,53 @@ function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode
   }
 
   return null;
+}
+
+async function calculateDynamicUniformFee(itemsText) {
+  const cleanText = String(itemsText || "").trim();
+  let accumulatedTotal = 0.00;
+
+  try {
+    // Fetches all uniform pricing rules directly from sub_services table rows
+    const [prices] = await db.query("SELECT sub_service_name, fee_amount FROM sub_services WHERE service_id = 11");
+    
+    if (Array.isArray(prices)) {
+      const segments = cleanText.split("|");
+      const schoolPart = String(segments[0] || "").trim().toLowerCase();
+      const pePart = String(segments[1] || "").trim().toLowerCase();
+      const nstpPart = String(segments[2] || "").trim().toLowerCase();
+
+      prices.forEach((row) => {
+        const rowName = String(row.sub_service_name).toLowerCase().trim();
+        const basePrice = parseFloat(row.fee_amount || 0);
+
+        // Strict validation mappings verify the specific labels explicitly to avoid string bleeding
+        if (rowName === "male polo" && schoolPart.includes("polo:")) accumulatedTotal += basePrice;
+        if (rowName === "female blouse" && schoolPart.includes("blouse:")) accumulatedTotal += basePrice;
+        if (rowName === "female skirt" && schoolPart.includes("skirt:")) accumulatedTotal += basePrice;
+        if (rowName === "pe t-shirt" && pePart.includes("t-shirt:")) accumulatedTotal += basePrice;
+        
+        if (rowName === "nstp shirt") {
+          const hasRealNstpSize = nstpPart.includes("nstp:") && nstpPart.replace("nstp:", "").trim().length > 0;
+          if (hasRealNstpSize) accumulatedTotal += basePrice;
+        }
+
+        if (rowName === "male pants" || rowName === "female pants") {
+          // Checks if pants are explicitly ordered under the school uniform section text block
+          if (schoolPart.includes("pants:")) accumulatedTotal += basePrice;
+        }
+
+        if (rowName === "pe pants") {
+          // Checks if pants are explicitly ordered under the PE uniform section text block
+          if (pePart.includes("pants:")) accumulatedTotal += basePrice;
+        }
+      });
+    }
+  } catch (err) {
+    console.error("Dynamic Uniform Price Isolation Failure:", err.message);
+  }
+
+  return accumulatedTotal;
 }
 
 
@@ -98,6 +152,7 @@ function resolveOfficeByServiceId(serviceId) {
   if ([10, 11, 12, 13, 14].includes(id)) return "BAU";
   return "HSU";
 }
+
 app.get("/api/appointments", async (req, res) => {
   const { studentNumber, userId } = req.query;
   
@@ -116,8 +171,8 @@ app.get("/api/appointments", async (req, res) => {
     queryParam = parseInt(userId);
   }
 
-         try {
-    const [appointments] = await db.query(`
+  try {
+   const [appointments] = await db.query(`
       SELECT 
         a.id,
         a.controlNumber,
@@ -128,7 +183,6 @@ app.get("/api/appointments", async (req, res) => {
         a.receiverName,
         a.service_id,
         IFNULL(a.sub_service_text, s.service_name) AS service,
-        -- IFVAL CHECK: Dynamically sums the base stamp fee with the sub-service amount specifically for TOR requests to provide total price values
         CASE 
           WHEN a.service_id = 4 THEN COALESCE(sub.fee_amount, 0) + COALESCE(CAST(s.fee_text AS DECIMAL(10,2)), 0)
           ELSE COALESCE(sub.fee_amount, s.fee_text, 0)
@@ -145,12 +199,21 @@ app.get("/api/appointments", async (req, res) => {
         sub.sub_service_name LIKE CONCAT('%', a.sub_service_text, '%')
       )
       ${queryClause}
+      -- GROUP BY Statement collapses loose join duplicates to keep calculations accurate
+      GROUP BY a.id
       ORDER BY a.id DESC
     `, [queryParam]);
 
-    const formatted = appointments.map(r => {
+    // Async thread waiting wrapper calculates all uniform prices from database row cells before sending responses
+    const formatted = await Promise.all(appointments.map(async (r) => {
       const isBook = parseInt(r.service_id) === 10;
+      const isUniform = parseInt(r.service_id) === 11 || String(r.service).includes("Polo:") || String(r.service).includes("Blouse:");
       const passCode = isBook ? r.trueItemCode : null;
+
+      let finalFeeAmount = parseFloat(r.feeText || 0);
+      if (isUniform && finalFeeAmount === 0) {
+        finalFeeAmount = await calculateDynamicUniformFee(r.service);
+      }
 
       return {
         ...r,
@@ -159,17 +222,18 @@ app.get("/api/appointments", async (req, res) => {
         time_slot: formatDbTimeTo12Hour(r.time_slot),
         status: resolveFrontendStatus(r.dbStatus, r.time_slot, r.receiverName),
         officeCode: resolveOfficeByServiceId(r.service_id),
-        details: parseAppointmentDetails(r.service_id, r.service, r.feeText, passCode),
-        feeText: parseFloat(r.feeText || 0) > 0 ? `₱${parseFloat(r.feeText).toFixed(2)}` : "No fee"
+        details: parseAppointmentDetails(r.service_id, r.service, finalFeeAmount, passCode),
+        feeText: finalFeeAmount > 0 ? `₱${finalFeeAmount.toFixed(2)}` : "No fee"
       };
-    });
-    res.json(formatted);
+    }));
 
+    res.json(formatted);
   } catch (err) {
     console.error("Fetch Filtered Appointments Error Exception:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
+
 
 app.get("/api/admin/appointments/:officeCode", async (req, res) => {
   const { officeCode } = req.params;
@@ -186,8 +250,8 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
     relationalRangeClause = "(a.department = 'BAU' OR a.service_id IN (10, 11, 12, 13, 14))";
   }
 
-   try {
-    const [appointments] = await db.query(`
+    try {
+       const [appointments] = await db.query(`
       SELECT 
         a.id AS dbId,
         IFNULL(a.controlNumber, CAST(a.id AS CHAR)) AS id,
@@ -207,29 +271,39 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
       FROM appointments a
       LEFT JOIN services s ON a.service_id = s.id
       LEFT JOIN users u ON a.student_id = u.id
-      --   FIXED: Applied loose bidirectional keyword string layout checker match to prevent 0.00 fallback calculations
       LEFT JOIN sub_services sub ON a.service_id = sub.service_id AND (
         a.sub_service_text LIKE CONCAT('%', sub.sub_service_name, '%') OR 
         sub.sub_service_name LIKE CONCAT('%', a.sub_service_text, '%')
       )
       WHERE ${relationalRangeClause}
+      -- GROUP BY Statement stops loop aggregation leaks across dashboard cards
+      GROUP BY a.id
       ORDER BY a.id DESC
     `);
-    
-         const formatted = appointments.map(r => ({
-       ...r,
-      id: r.controlNumber || String(r.dbId),
-      time: formatDbTimeTo12Hour(r.time),
-      time_slot: formatDbTimeTo12Hour(r.time),
-      status: resolveFrontendStatus(r.dbStatus, r.time_slot || r.time, r.receiverName),
-      type: String(r.time).toLowerCase().includes("walk-in") ? "Walk-in" : "Booked",
-      officeCode: targetCode,
-      //  FIXED: Passes r.service instead of r.fee to make sure the item size description text string extracts properly
-      details: parseAppointmentDetails(r.service_id, r.service, r.fee),
-      feeText: parseFloat(r.fee || 0) > 0 ? `₱${parseFloat(r.fee).toFixed(2)}` : "No fee"
-    }));
-    res.json(formatted);
 
+    
+    const formatted = await Promise.all(appointments.map(async (r) => {
+      const isUniform = parseInt(r.service_id) === 11 || String(r.service).includes("Polo:") || String(r.service).includes("Blouse:");
+      
+      let finalFeeAmount = parseFloat(r.fee || 0);
+      if (isUniform && finalFeeAmount === 0) {
+        finalFeeAmount = await calculateDynamicUniformFee(r.service);
+      }
+
+      return {
+         ...r,
+        id: r.controlNumber || String(r.dbId),
+        time: formatDbTimeTo12Hour(r.time),
+        time_slot: formatDbTimeTo12Hour(r.time),
+        status: resolveFrontendStatus(r.dbStatus, r.time_slot || r.time, r.receiverName),
+        type: String(r.time).toLowerCase().includes("walk-in") ? "Walk-in" : "Booked",
+        officeCode: targetCode,
+        details: parseAppointmentDetails(r.service_id, r.service, finalFeeAmount, null),
+        feeText: finalFeeAmount > 0 ? `₱${finalFeeAmount.toFixed(2)}` : "No fee"
+      };
+    }));
+
+    res.json(formatted);
   } catch (err) {
     console.error("Admin Centralized Fetch Error Exception:", err.message);
     res.status(500).json({ error: err.message });

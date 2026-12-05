@@ -720,12 +720,13 @@ export default function Bau() {
 
       setMessage("Saving transaction to database...");
 
-      // 🎯 FIXED: Dynamically compiles all chosen uniform sizes into a single clean string block for the database row cell
-      let dynamicUniformString = "Uniforms";
+      // FIXED: Dynamically compiles all chosen uniform sizes into a single clean string block for the database row cell
+         let dynamicUniformString = "Uniforms";
       if (category === "Uniform") {
-        const schoolItems = Object.entries(schoolSelections).map(([item, size]) => `${item}: ${size}`).join(", ");
-        const peItems = Object.entries(peSelections).map(([item, size]) => `${item}: ${size}`).join(", ");
-        const nstpItem = nstpSize ? `NSTP: ${nstpSize}` : "";
+        const schoolItems = Object.entries(schoolSelections).filter(([_, size]) => size).map(([item, size]) => `${item}: ${size}`).join(", ");
+        const peItems = Object.entries(peSelections).filter(([_, size]) => size).map(([item, size]) => `${item}: ${size}`).join(", ");
+        const nstpItem = nstpSize && nstpSize.trim() !== "" ? `NSTP: ${nstpSize}` : "";
+        
         dynamicUniformString = [schoolItems, peItems, nstpItem].filter(Boolean).join(" | ");
       }
 

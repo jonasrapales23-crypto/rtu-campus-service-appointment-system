@@ -325,20 +325,41 @@ export default function BauAdmin() {
                       </tr>
                     </thead>
                     <tbody>
-                      {/* FIXED: Removed the .slice template clamp to let slots map down fully until 5:00 PM */}
-                      {slots.map(s => {
+                       {slots.map(s => {
+                        const slotBookingsCount = rows.filter(r => {
+                          if (r.date !== selectedDate) return false;
+                          if (["Cancelled", "cancelled"].includes(r.status)) return false;
+
+                          const getMinutes = (tStr) => {
+                            const clean = String(tStr || "").trim().toUpperCase();
+                            const match = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/);
+                            if (!match) return 0;
+                            let h = parseInt(match[1]);
+                            const m = parseInt(match[2]);
+                            const ampm = match[3];
+                            if (ampm === "PM" && h < 12) h += 12;
+                            if (!ampm && h === 4) h = 16; 
+                            return h * 60 + m;
+                          };
+
+                          return getMinutes(r.time || r.time_slot) === getMinutes(s.time);
+                        }).length;
+
+                        const capacityLimit = s.capacity ?? 12;
+                        const dynamicLeftBalance = Math.max(0, capacityLimit - slotBookingsCount);
+
                         return (
                           <tr key={s.time}>
                             <td>{s.time}</td>
-                            <td><strong>{s.booked}</strong> students</td>
+                            <td><strong>{slotBookingsCount}</strong> students</td>
                             <td>
                               {s.closed ? (
-  <span className="misu-badge bau-neutral-badge">Closed</span>
-) : s.left === 0 ? (
-  <span className="misu-badge bau-neutral-badge">Full</span>
-) : (
-  <span className="misu-badge bau-neutral-badge">{s.left} left</span>
-)}
+                                <span className="misu-badge bau-neutral-badge">Closed</span>
+                              ) : dynamicLeftBalance === 0 ? (
+                                <span className="misu-badge bau-neutral-badge">Full</span>
+                              ) : (
+                                <span className="misu-badge bau-neutral-badge">{dynamicLeftBalance} left</span>
+                              )}
                             </td>
                           </tr>
                         );
