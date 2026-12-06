@@ -3,9 +3,15 @@ import express from "express";
 import cors from "cors";
 import db from "./db.js";
 import crypto from "crypto";
+import path from 'path';
+import { fileURLToPath } from 'url';
+
 
 
 const app = express();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 const PORT = 5000;
 
 app.use(cors());
