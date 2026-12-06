@@ -1,4 +1,4 @@
-const BACKEND_URL = "http://localhost:5000/api";
+const BACKEND_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api";
 
 export const STATUS_STEPS = ["Submitted", "Processing", "Ready for pickup", "Claimed"];
 

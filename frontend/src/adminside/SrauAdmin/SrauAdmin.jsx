@@ -78,7 +78,7 @@ export default function SrauAdmin() {
 
   useEffect(() => {
     if (section === "Services") {
-      fetch("http://localhost:5000/api/admin/services/4/sub-services")
+      fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/services/4/sub-services")
         .then((res) => res.json())
         .then((data) => { if (Array.isArray(data)) setSubServices(data); })
         .catch((err) => console.error("Failed loading TOR sub-services rows:", err));
@@ -134,7 +134,7 @@ export default function SrauAdmin() {
   async function handleSaveSubFees() {
     setIsSavingSub(true); setNotice("");
     try {
-      const response = await fetch("http://localhost:5000/api/admin/sub-services/batch", {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/sub-services/batch", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: subServices })

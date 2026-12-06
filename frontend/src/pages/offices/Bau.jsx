@@ -463,7 +463,7 @@ export default function Bau() {
   const [timeSlots, setTimeSlots] = useState([]);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/admin/services/10/sub-services")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/services/10/sub-services")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -505,7 +505,7 @@ export default function Bau() {
 
   useEffect(() => {
     if (category === "Uniform") {
-      fetch("http://localhost:5000/api/admin/services/11/sub-services")
+      fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/services/11/sub-services")
         .then((res) => res.json())
         .then((data) => {
           if (Array.isArray(data)) {
@@ -520,7 +520,7 @@ export default function Bau() {
   }, [category]);
 
     useEffect(() => {
-    fetch("http://localhost:5000/api/admin/appointments/BAU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/appointments/BAU")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -535,7 +535,7 @@ export default function Bau() {
 
   // Synchronizes full operational 8 AM - 5 PM slot matrices directly from database tables
   useEffect(() => {
-    fetch("http://localhost:5000/api/slots/BAU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/slots/BAU")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {

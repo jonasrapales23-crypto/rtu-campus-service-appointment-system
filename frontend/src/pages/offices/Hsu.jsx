@@ -114,12 +114,12 @@ export default function Hsu() {
   const selectedDateLabel = useMemo(() => formatDate(selectedDate), [selectedDate]);
 
    useEffect(() => {
-    fetch("http://localhost:5000/api/admin/appointments/HSU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/appointments/HSU")
       .then(res => res.json())
       .then(data => { if (Array.isArray(data)) setAppointmentsRows(data); })
       .catch(err => console.error("Dynamic clinic slot tracker failure:", err));
       
-    fetch("http://localhost:5000/api/slots/HSU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/slots/HSU")
       .then(res => res.json())
       .then(data => { if (Array.isArray(data)) setTimeSlots(data); })
       .catch(err => console.error("Database slots load failure:", err));

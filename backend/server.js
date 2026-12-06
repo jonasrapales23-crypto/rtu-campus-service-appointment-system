@@ -732,7 +732,7 @@ app.post("/api/auth/register", async (req, res) => {
     const fName = nameParts[0] || "";
     const lName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : "";
 
-    const nlpResponse = await fetch("http://localhost:8000/check-email", {
+    const nlpResponse = await fetch(process.env.NLP_SERVICE_URL || "http://localhost:8000/check-email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: cleanEmail, first_name: fName, last_name: lName }),
@@ -1061,4 +1061,4 @@ app.get("/api/superadmin/validate-student/:studentNumber", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`Backend Server running on port ${PORT}`));
+app.listen(PORT, '0.0.0.0', () => console.log(`Backend Server running on port ${PORT}`));

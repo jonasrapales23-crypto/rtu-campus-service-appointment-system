@@ -46,7 +46,7 @@ export default function SuperAdmin() {
 // PART 2 OF 6: DYNAMIC IDENTITY MAPPING AND CORE SYSTEM ACCESS FETCHERS
   async function loadCampusProfiles() {
     try {
-      const res = await fetch("http://localhost:5000/api/superadmin/users");
+      const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/superadmin/users");
       const data = await res.json();
       if (Array.isArray(data)) {
         const unifiedAccounts = data.map(u => {
@@ -122,11 +122,11 @@ export default function SuperAdmin() {
 // PART 3 OF 6: REAL-TIME ANALYTICS INTEGRATION LAYER AND PYTHON NLP FORECAST PIPELINE
   async function loadRealTimeAnalytics() {
     try {
-      const hoursRes = await fetch("http://localhost:5000/api/superadmin/analytics/busiest-hours");
+      const hoursRes = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/superadmin/analytics/busiest-hours");
       const hoursData = await hoursRes.json();
       if (Array.isArray(hoursData)) setBusiestHours(hoursData);
 
-      const servicesRes = await fetch("http://localhost:5000/api/superadmin/analytics/requested-services");
+      const servicesRes = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/superadmin/analytics/requested-services");
       const servicesData = await servicesRes.json();
       if (Array.isArray(servicesData)) setRequestedServices(servicesData);
 
@@ -247,7 +247,7 @@ export default function SuperAdmin() {
       } 
       else {
         setNotice("Deploying fresh administrative profile registry blocks...");
-        const response = await fetch("http://localhost:5000/api/superadmin/users", {
+        const response = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/superadmin/users", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

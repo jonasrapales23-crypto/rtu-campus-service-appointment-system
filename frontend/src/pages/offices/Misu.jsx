@@ -188,12 +188,12 @@ export default function Misu() {
       : "";
 
    useEffect(() => {
-    fetch("http://localhost:5000/api/admin/appointments/MISU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/appointments/MISU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setAppointmentsRows(data); })
       .catch((err) => console.error("Dynamic student slot tracker error:", err));
       
-    fetch("http://localhost:5000/api/slots/MISU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/slots/MISU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setTimeSlots(data); })
       .catch((err) => console.error("Database slots load crash:", err));

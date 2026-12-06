@@ -144,7 +144,7 @@ export default function Srau() {
   const [selectedTime, setSelectedTime] = useState("");
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/admin/services/4/sub-services")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/services/4/sub-services")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -157,7 +157,7 @@ export default function Srau() {
       })
       .catch((err) => console.error("Database SRAU sub-services load error:", err));
 
-    fetch("http://localhost:5000/api/admin/services/SRAU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/services/SRAU")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -173,14 +173,14 @@ export default function Srau() {
   }, []);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/admin/appointments/SRAU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/admin/appointments/SRAU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setAppointmentsRows(data); })
       .catch((err) => console.error("Dynamic student slot tracker error:", err));
   }, [selectedDate]);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/slots/SRAU")
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/slots/SRAU")
       .then((res) => res.json())
       .then((data) => { if (Array.isArray(data)) setTimeSlots(data); })
       .catch((err) => console.error("Database slots load crash:", err));
