@@ -47,7 +47,7 @@ function formatAppointment(item) {
   if (!cleanService || cleanService === "Books" || cleanService === "General Service" || cleanService === "Campus Service") {
     cleanService = cachedService || (activeOffice === "HSU" ? "Medical Assessment (Freshmen)" : activeOffice === "SRAU" ? "Transcript of Records" : "Books");
   }
- const isUniformSelectionText = String(cleanService).toLowerCase().includes("polo:") || String(cleanService).toLowerCase().includes("blouse:") || String(cleanService).toLowerCase().includes("pants:");
+ const isUniformSelectionText = /(polo|blouse|skirt|pants|t-shirt|nstp):/i.test(String(cleanService));
 
   if (!isUniformSelectionText && (!cleanService || cleanService === "Books" || cleanService === "General Service" || cleanService === "Campus Service")) {
     cleanService = cachedService || (activeOffice === "HSU" ? "Medical Assessment (Freshmen)" : activeOffice === "SRAU" ? "Transcript of Records" : "Books");

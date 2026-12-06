@@ -57,22 +57,27 @@ function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode
   const baseFee = parseFloat(feeAmount || 0);
   const rawText = String(serviceText || "").trim();
 
-  const isUniformSelection = rawText.includes("Polo:") || rawText.includes("Pants:") || rawText.includes("T-Shirt:") || rawText.includes("NSTP:");
+  const isUniformSelection = /(Polo|Blouse|Skirt|Pants|T-Shirt|NSTP):/.test(rawText);
 
   if (sId === 11 || isUniformSelection) {
-    const segments = rawText.split("|");
-    const schoolPart = segments[0] ? segments[0].trim() : "Standard Uniforms";
-    const pePart = segments[1] ? segments[1].trim() : "";
-    const nstpPart = segments[2] ? segments[2].trim() : "";
+    // Each group is recognised by its items, so any subset of uniform items can be ordered
+    let schoolPart = "";
+    let pePart = "";
+    let nstpPart = "";
+    rawText.split("|").map((s) => s.trim()).filter(Boolean).forEach((segment) => {
+      const lower = segment.toLowerCase();
+      if (lower.startsWith("nstp:")) nstpPart = segment;
+      else if (/(^|,\s*)(pe t-shirt|t-shirt|pe pants):/.test(lower)) pePart = segment;
+      else schoolPart = segment;
+    });
 
-    const hasValidNstpSize = nstpPart.toLowerCase().includes("nstp:") && !nstpPart.toLowerCase().endsWith("nstp:");
-    const combinedSchoolText = hasValidNstpSize ? `${schoolPart} · ${nstpPart}` : schoolPart;
+    const combinedSchoolText = [schoolPart, nstpPart].filter(Boolean).join(" · ") || "Standard Uniforms";
 
     return {
       type: "uniform",
       price: baseFee,
-      schoolSelections: { "Items Ordered": combinedSchoolText.replace(/·\s*$/, "").trim() },
-      peSelections: pePart && pePart.toLowerCase().trim() !== "t-shirt:" && !pePart.toLowerCase().trim().endsWith("pants:") ? { "Items Ordered": pePart } : {}
+      schoolSelections: { "Items Ordered": combinedSchoolText },
+      peSelections: pePart ? { "Items Ordered": pePart } : {}
     };
   }
 
@@ -94,6 +99,39 @@ function parseAppointmentDetails(serviceId, serviceText, feeAmount, trueItemCode
   }
 
   return null;
+}
+
+// Reads which uniform items were ordered from the saved service text, so any subset of items can be ordered.
+function uniformRowsFromText(text) {
+  const rows = new Set();
+  const segments = String(text || "").split("|").map((s) => s.trim()).filter(Boolean);
+
+  segments.forEach((segment) => {
+    const items = segment.split(",").map((part) => {
+      const [label, ...rest] = part.split(":");
+      return { label: label.trim().toLowerCase(), size: rest.join(":").trim() };
+    }).filter((item) => item.size);
+    const labels = items.map((item) => item.label);
+
+    items.forEach(({ label }) => {
+      if (label === "polo") rows.add("male polo");
+      else if (label === "blouse") rows.add("female blouse");
+      else if (label === "skirt") rows.add("female skirt");
+      else if (label === "male pants") rows.add("male pants");
+      else if (label === "female pants") rows.add("female pants");
+      else if (label === "pe pants") rows.add("pe pants");
+      else if (label === "t-shirt" || label === "pe t-shirt") rows.add("pe t-shirt");
+      else if (label === "nstp") rows.add("nstp shirt");
+      else if (label === "pants") {
+        // Older records only say "Pants": decide from the other items in the same group
+        if (labels.includes("polo")) rows.add("male pants");
+        else if (labels.includes("blouse") || labels.includes("skirt")) rows.add("female pants");
+        else rows.add("pe pants");
+      }
+    });
+  });
+
+  return rows;
 }
 
 async function calculateDynamicUniformFee(itemsText) {
@@ -123,41 +161,13 @@ async function calculateDynamicUniformFee(itemsText) {
         return accumulatedTotal;
       }
 
-      // 2. PRIMARY CALCULATION PATH: Keyword matching independent of strict pipe delimiters
+      // 2. PRIMARY CALCULATION PATH: each ordered item is read from its own label
+      const orderedRows = uniformRowsFromText(cleanText);
       prices.forEach((row) => {
         const rowName = String(row.sub_service_name).toLowerCase().trim();
         const basePrice = parseFloat(row.fee_amount || 0);
 
-        // Match Tops
-        if (rowName === "male polo" && lowercaseOrder.includes("polo:")) {
-          accumulatedTotal += basePrice;
-          matches.push(`${row.sub_service_name}: ₱${basePrice}`);
-        }
-        if (rowName === "female blouse" && lowercaseOrder.includes("blouse:")) {
-          accumulatedTotal += basePrice;
-          matches.push(`${row.sub_service_name}: ₱${basePrice}`);
-        }
-        if (rowName === "pe t-shirt" && lowercaseOrder.includes("t-shirt:")) {
-          accumulatedTotal += basePrice;
-          matches.push(`${row.sub_service_name}: ₱${basePrice}`);
-        }
-
-        // Match NSTP Uniforms
-        if (rowName === "nstp shirt" && lowercaseOrder.includes("nstp:") && !lowercaseOrder.endsWith("nstp:")) {
-          accumulatedTotal += basePrice;
-          matches.push(`${row.sub_service_name}: ₱${basePrice}`);
-        }
-
-        // Distinct Bottoms Matching logic to prevent cross-charging errors
-        if (rowName === "male pants" && lowercaseOrder.includes("pants:") && lowercaseOrder.includes("polo:")) {
-          accumulatedTotal += basePrice;
-          matches.push(`${row.sub_service_name}: ₱${basePrice}`);
-        }
-        if (rowName === "female pants" && lowercaseOrder.includes("pants:") && lowercaseOrder.includes("blouse:")) {
-          accumulatedTotal += basePrice;
-          matches.push(`${row.sub_service_name}: ₱${basePrice}`);
-        }
-        if (rowName === "pe pants" && (lowercaseOrder.includes("pe pants:") || lowercaseOrder.includes("pants:") && (lowercaseOrder.includes("t-shirt:") || !lowercaseOrder.includes("polo:") && !lowercaseOrder.includes("blouse:")))) {
+        if (orderedRows.has(rowName)) {
           accumulatedTotal += basePrice;
           matches.push(`${row.sub_service_name}: ₱${basePrice}`);
         }
@@ -246,7 +256,7 @@ app.get("/api/appointments", async (req, res) => {
 
     const formatted = await Promise.all(appointments.map(async (r) => {
       const isBook = parseInt(r.service_id) === 10;
-      const isUniform = parseInt(r.service_id) === 11 || String(r.service).toLowerCase().includes("polo:") || String(r.service).toLowerCase().includes("blouse:") || String(r.service).toLowerCase().includes("pants:");
+      const isUniform = parseInt(r.service_id) === 11 || /(polo|blouse|skirt|pants|t-shirt|nstp):/i.test(String(r.service));
       const passCode = isBook ? r.trueItemCode : null;
 
       let finalFeeAmount = parseFloat(r.feeText || 0);
@@ -321,7 +331,7 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
 
     const formatted = await Promise.all(appointments.map(async (r) => {
       const isBook = parseInt(r.service_id) === 10;
-      const isUniform = parseInt(r.service_id) === 11 || String(r.service).toLowerCase().includes("polo:") || String(r.service).toLowerCase().includes("blouse:") || String(r.service).toLowerCase().includes("pants:");
+      const isUniform = parseInt(r.service_id) === 11 || /(polo|blouse|skirt|pants|t-shirt|nstp):/i.test(String(r.service));
       const passCode = isBook ? r.trueItemCode : null;
       let finalFeeAmount = parseFloat(r.fee || 0);
 
@@ -531,12 +541,14 @@ app.post("/api/appointments", async (req, res) => {
     if (!generatedControlNo && cleanDate) {
       const parts = String(cleanDate).slice(0, 10).split("-");
       const officeLetter = cleanOffice === "HSU" ? "H" : cleanOffice === "SRAU" ? "R" : cleanOffice === "BAU" ? "B" : cleanOffice === "MISU" ? "M" : "G";
-      generatedControlNo = `${parts[1] || "12"}-${parts[2] || "01"}-${officeLetter}-${String(nextQueue).padStart(3, "0")}-${cleanService.substring(0, 3).toUpperCase()}-10${Date.now().toString().slice(-4)}`;
+      const isUniformOrder = /(polo|blouse|skirt|pants|t-shirt|nstp):/i.test(cleanService);
+      const serviceCode = isUniformOrder ? "UNF" : cleanService.substring(0, 3).toUpperCase();
+      generatedControlNo = `${parts[1] || "12"}-${parts[2] || "01"}-${officeLetter}-${String(nextQueue).padStart(3, "0")}-${serviceCode}-10${Date.now().toString().slice(-4)}`;
     }
 
     // Aligns calculation parameters dynamically right before committing data rows to clear token leaks
     let adjustedFeeValue = feeText || "0.00";
-    const isUniformRequest = parseInt(resolvedServiceId) === 11 || lowercaseTitle.includes("polo:") || lowercaseTitle.includes("blouse:") || lowercaseTitle.includes("pants:");
+    const isUniformRequest = parseInt(resolvedServiceId) === 11 || /(polo|blouse|skirt|pants|t-shirt|nstp):/i.test(lowercaseTitle);
 
     if (isUniformRequest) {
       const evaluatedUniformTotalCost = await calculateDynamicUniformFee(cleanService);

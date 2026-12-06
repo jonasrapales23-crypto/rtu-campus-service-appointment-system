@@ -16,25 +16,23 @@ export function downloadTicketImage(appointment) {
   }
 
   if (details?.type === "uniform") {
-    detailLines.push(
-      "Uniform Details:",
-      `Gender: ${details.gender}`,
-      "School Uniform:"
-    );
+    detailLines.push("Uniform Details:");
 
-    Object.entries(details.schoolSelections || {}).forEach(
-      ([item, size]) => {
-        detailLines.push(`${item}: ${size}`);
-      }
-    );
+    if (details.gender) {
+      detailLines.push(`Gender: ${details.gender}`);
+    }
 
-    detailLines.push("PE Uniform:");
+    const schoolEntries = Object.entries(details.schoolSelections || {});
+    if (schoolEntries.length > 0) {
+      detailLines.push("School Uniform:");
+      schoolEntries.forEach(([item, size]) => detailLines.push(`${item}: ${size}`));
+    }
 
-    Object.entries(details.peSelections || {}).forEach(
-      ([item, size]) => {
-        detailLines.push(`${item}: ${size}`);
-      }
-    );
+    const peEntries = Object.entries(details.peSelections || {});
+    if (peEntries.length > 0) {
+      detailLines.push("PE Uniform:");
+      peEntries.forEach(([item, size]) => detailLines.push(`${item}: ${size}`));
+    }
   }
 
   const lines = [

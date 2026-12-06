@@ -680,10 +680,12 @@ export default function Bau() {
         setMessage("Please select Male or Female first.");
         return;
       }
-      const missingSchoolItems = Object.keys(schoolUniformItems[gender]).filter((item) => !schoolSelections[item]);
-      const missingPeItems = Object.keys(peUniformItems).filter((item) => !peSelections[item]);
-      if (missingSchoolItems.length || missingPeItems.length) {
-        setMessage("Please select a size for every school uniform and PE uniform item.");
+      const hasAnyItem =
+        Object.values(schoolSelections).some(Boolean) ||
+        Object.values(peSelections).some(Boolean) ||
+        Boolean(nstpSize);
+      if (!hasAnyItem) {
+        setMessage("Please select a size for at least one uniform item.");
         return;
       }
     }
@@ -723,8 +725,8 @@ export default function Bau() {
       // FIXED: Dynamically compiles all chosen uniform sizes into a single clean string block for the database row cell
          let dynamicUniformString = "Uniforms";
       if (category === "Uniform") {
-        const schoolItems = Object.entries(schoolSelections).filter(([_, size]) => size).map(([item, size]) => `${item}: ${size}`).join(", ");
-        const peItems = Object.entries(peSelections).filter(([_, size]) => size).map(([item, size]) => `${item}: ${size}`).join(", ");
+        const schoolItems = Object.entries(schoolSelections).filter(([_, size]) => size).map(([item, size]) => `${item === "Pants" ? `${gender} Pants` : item}: ${size}`).join(", ");
+        const peItems = Object.entries(peSelections).filter(([_, size]) => size).map(([item, size]) => `${item === "T-Shirt" ? "PE T-Shirt" : "PE Pants"}: ${size}`).join(", ");
         const nstpItem = nstpSize && nstpSize.trim() !== "" ? `NSTP: ${nstpSize}` : "";
         
         dynamicUniformString = [schoolItems, peItems, nstpItem].filter(Boolean).join(" | ");
@@ -914,8 +916,8 @@ export default function Bau() {
               <div className="bau-panel-heading">
                 <h2>1 · Your details</h2>
                 <p>
-                  Choose your gender and select your uniform sizes. The NSTP
-                  shirt is optional.
+                  Choose your gender, then pick a size only for the items you
+                  need. You can order just one item.
                 </p>
               </div>
 
@@ -957,6 +959,7 @@ export default function Bau() {
                             key={item}
                             title={item}
                             product={product}
+                            optional
                             selectedSize={schoolSelections[item] || ""}
                             onSelectSize={(size) =>
                               handleClothingSize("school", item, size)
@@ -980,6 +983,7 @@ export default function Bau() {
                             key={item}
                             title={item}
                             product={product}
+                            optional
                             selectedSize={peSelections[item] || ""}
                             onSelectSize={(size) =>
                               handleClothingSize("pe", item, size)

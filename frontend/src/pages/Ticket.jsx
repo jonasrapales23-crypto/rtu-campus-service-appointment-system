@@ -89,7 +89,7 @@ export default function Ticket() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlPrice = urlParams.get("price");
       
-      const isUniformQuery = window.location.search.toLowerCase().includes("polo:") || window.location.search.toLowerCase().includes("blouse:");
+      const isUniformQuery = /(polo|blouse|skirt|pants|t-shirt|nstp)(:|%3a)/i.test(window.location.search);
 
       if (!isUniformQuery && urlPrice) {
         const parsedPrice = parseFloat(urlPrice);
@@ -196,21 +196,25 @@ export default function Ticket() {
           {details?.type === "uniform" && (
             <div className="srau-fee-note">
               <strong>Uniform Details</strong>
-              <p>
-                <strong>School Uniform</strong>
-                <br />
-                {Object.entries(details.schoolSelections || {})
-                  .map(([item, size]) => `${item}: ${size}`)
-                  .join(" · ")}
-              </p>
+              {Object.keys(details.schoolSelections || {}).length > 0 && (
+                <p>
+                  <strong>School Uniform</strong>
+                  <br />
+                  {Object.entries(details.schoolSelections || {})
+                    .map(([item, size]) => `${item}: ${size}`)
+                    .join(" · ")}
+                </p>
+              )}
 
-              <p>
-                <strong>PE Uniform</strong>
-                <br />
-                {Object.entries(details.peSelections || {})
-                  .map(([item, size]) => `${item}: ${size}`)
-                  .join(" · ")}
-              </p>
+              {Object.keys(details.peSelections || {}).length > 0 && (
+                <p>
+                  <strong>PE Uniform</strong>
+                  <br />
+                  {Object.entries(details.peSelections || {})
+                    .map(([item, size]) => `${item}: ${size}`)
+                    .join(" · ")}
+                </p>
+              )}
             </div>
           )}
 
