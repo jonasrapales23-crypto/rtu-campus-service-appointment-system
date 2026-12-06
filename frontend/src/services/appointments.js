@@ -213,7 +213,9 @@ export async function fetchAdminAppointments(officeCode) {
     if (!Array.isArray(data)) return [];
 
     return data.map((row) => ({
-  dbId: row.id || row.dbId,
+  // The API returns dbId as the numeric appointments.id primary key.
+  // row.id is the human-readable control number, not the database key.
+  dbId: row.dbId ?? null,
   id: row.controlNumber || String(row.id),
   student: row.student || "Juan Dela Cruz",
   number: row.number || "2023-00123",
@@ -233,15 +235,29 @@ export async function fetchAdminAppointments(officeCode) {
     return [];
   }
 }
-export async function updateAdminStatus(dbId, status, adminName) {
+export async function updateAdminStatus(appointmentId, status, adminName) {
+  if (appointmentId === null || appointmentId === undefined || String(appointmentId).trim() === "") {
+    throw new Error("MISSING_APPOINTMENT_ID");
+  }
+
+  const response = await fetch(`${BACKEND_URL}/admin/appointments/${encodeURIComponent(appointmentId)}/status`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, adminName }),
+  });
+
+  let result;
   try {
-    const response = await fetch(`${BACKEND_URL}/admin/appointments/${dbId}/status`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, adminName }),
-    });
-    return await response.json();
-  } catch { return null; }
+    result = await response.json();
+  } catch {
+    throw new Error("INVALID_SERVER_RESPONSE");
+  }
+
+  if (!response.ok || result?.success !== true) {
+    throw new Error(result?.error || `STATUS_UPDATE_FAILED_${response.status}`);
+  }
+
+  return result;
 }
 
 export async function fetchOfficeServices(officeCode) {

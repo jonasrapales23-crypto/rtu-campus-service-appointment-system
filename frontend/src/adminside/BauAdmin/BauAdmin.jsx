@@ -48,6 +48,7 @@ export default function BauAdmin() {
   const [notice, setNotice] = useState("");
   const [walkIn, setWalkIn] = useState({ student: "", number: "", program: "BSIT", product: seedServices[0].name });
   const [modal, setModal] = useState(null);
+  const [updatingAppointmentId, setUpdatingAppointmentId] = useState(null);
   const [timeframe, setTimeframe] = useState("Weekly");
   const { slots, setSlots, dayStatus } = useDailySlots({ rows, selectedDate, officeName: "BAU" });
   const today = rows.filter(r => r.date === selectedDate);
@@ -142,11 +143,39 @@ export default function BauAdmin() {
   }
 
   async function updateStatus(targetId, targetStatus) {
-    if (!targetId) return;
+    if (targetId === null || targetId === undefined || String(targetId).trim() === "") {
+      setNotice("Unable to update this appointment: its database ID is missing.");
+      return;
+    }
+    if (updatingAppointmentId !== null) return;
+
+    setUpdatingAppointmentId(String(targetId));
+    setNotice("");
     try {
-      await updateAdminStatus(targetId, targetStatus, "BAU Admin");
-      setNotice("Appointment record updated successfully inside the database layers."); setModal(null); refreshData();
-    } catch (err) { setNotice("Failed to update status parameters."); }
+      const result = await updateAdminStatus(targetId, targetStatus, "BAU Admin");
+      if (!result?.success) {
+        throw new Error(result?.error || "The server did not confirm the appointment update.");
+      }
+
+      // Remove the completed/no-show appointment from the active queue immediately.
+      const nextStatus = targetStatus === "No-show" ? "No-show" : "Claimed";
+      setRows((currentRows) => currentRows.map((row) =>
+        String(row.dbId) === String(targetId) ? { ...row, status: nextStatus } : row
+      ));
+      setModal(null);
+      setNotice(targetStatus === "No-show"
+        ? "Appointment marked as No-show."
+        : "Appointment marked as served.");
+
+      // Reconcile the local queue with the database after the successful update.
+      const refreshedRows = await fetchAdminAppointments("BAU");
+      if (Array.isArray(refreshedRows)) setRows(refreshedRows);
+    } catch (err) {
+      console.error("BAU appointment status update failed:", err);
+      setNotice(`Could not update appointment: ${err.message || "Please try again."}`);
+    } finally {
+      setUpdatingAppointmentId(null);
+    }
   }
 
   function openStudent(r) {
@@ -260,12 +289,12 @@ export default function BauAdmin() {
                   <td>
                     <div className="misu-row-actions">
                       {!closedStatuses.includes(r.status) && (
-                        <button type="button" className="misu-btn small" onClick={() => setModal({ type: "verify", row: r })}>
+                        <button type="button" className="misu-btn small" disabled={updatingAppointmentId !== null} onClick={() => setModal({ type: "verify", row: r })}>
                           Verify / mark served
                         </button>
                       )}
                       {!closedStatuses.includes(r.status) && (
-                        <button type="button" className="misu-btn small outline" onClick={() => updateStatus(r.id, "No-show")}>
+                        <button type="button" className="misu-btn small outline" disabled={updatingAppointmentId !== null} onClick={() => updateStatus(r.dbId, "No-show")}>
                           No-show
                         </button>
                       )}
@@ -676,7 +705,7 @@ export default function BauAdmin() {
           fields={[{ label: "Name", value: modal.row.student }, { label: "Student no.", value: modal.row.number }]} 
           officeLabel="BAU · Business Affairs" 
           onClose={() => setModal(null)} 
-          onComplete={status => updateStatus(modal.row.id, status === "Served" ? "Claimed" : "No-show")} 
+          onComplete={status => updateStatus(modal.row.dbId, status === "Served" ? "Claimed" : "No-show")} 
         />
       )}
     </div>
