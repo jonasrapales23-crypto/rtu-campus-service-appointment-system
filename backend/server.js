@@ -366,35 +366,66 @@ app.get("/api/admin/appointments/:officeCode", async (req, res) => {
 // PART 4 OF 10: ADMINISTRATIVE ACTIONS, AUDIT LOGGING, AND DYNAMIC SLOT COUNTER CONTROLLERS
 app.put("/api/admin/appointments/:id/status", async (req, res) => {
   const { id } = req.params;
-  const checkText = String(req.body.status).toLowerCase().trim();
+  const checkText = String(req.body?.status || "").toLowerCase().trim();
 
-  let dbStatus = "pending";
-  let receiverFlag = req.body.receiverName || null;
-
-  if (checkText === "cancelled") {
-    dbStatus = "cancelled";
-  } else if (["served", "claimed", "ready for pickup", "approved"].includes(checkText)) {
-    dbStatus = "approved";
-  } else if (checkText === "no-show") {
-    dbStatus = "cancelled";
-    receiverFlag = "NO_SHOW";
+  // Keep the endpoint compatible with both database IDs and control numbers.
+  const allowedStatuses = ["cancelled", "served", "claimed", "ready for pickup", "approved", "no-show"];
+  if (!allowedStatuses.includes(checkText)) {
+    return res.status(400).json({ success: false, error: "Unsupported appointment status." });
   }
 
+  const dbStatus = ["cancelled", "no-show"].includes(checkText) ? "cancelled" : "approved";
+  const isNoShow = checkText === "no-show";
+  let connection;
+  let transactionStarted = false;
+
   try {
-    await db.query("START TRANSACTION");
-    await db.query(
-      "UPDATE appointments SET status = ?, receiverName = IF(?, ?, receiverName) WHERE id = ? OR controlNumber = ?",
-      [dbStatus, checkText === "no-show", receiverFlag, id, id]
+    // A transaction must use one checked-out connection. Calling pool.query()
+    // separately for START TRANSACTION/UPDATE/COMMIT can use different connections.
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    // Resolve the supplied identifier to one actual appointment row.
+    const [matches] = await connection.query(
+      "SELECT id FROM appointments WHERE id = ? OR controlNumber = ? LIMIT 1 FOR UPDATE",
+      [id, id]
     );
-    await db.query(
+
+    if (!matches.length) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ success: false, error: "Appointment not found." });
+    }
+
+    const databaseId = matches[0].id;
+    await connection.query(
+      "UPDATE appointments SET status = ?, receiverName = CASE WHEN ? THEN 'NO_SHOW' ELSE receiverName END WHERE id = ?",
+      [dbStatus, isNoShow, databaseId]
+    );
+
+    await connection.query(
       'INSERT INTO audit_logs (action, details, ip_address) VALUES ("UPDATE_STATUS", ?, ?)',
-      [`Updated record #${id} to state: ${dbStatus} (${checkText})`, req.ip]
+      [`Updated record #${databaseId} to state: ${dbStatus} (${checkText})`, req.ip]
     );
-    await db.query("COMMIT");
-    res.json({ success: true, id, status: req.body.status });
+
+    await connection.commit();
+    transactionStarted = false;
+    return res.json({
+      success: true,
+      id: String(databaseId),
+      status: isNoShow ? "No-show" : (checkText === "cancelled" ? "Cancelled" : "Claimed")
+    });
   } catch (err) {
-    await db.query("ROLLBACK");
-    res.status(500).json({ error: err.message });
+    if (connection && transactionStarted) {
+      try { await connection.rollback(); } catch (rollbackError) {
+        console.error("Appointment status rollback failed:", rollbackError);
+      }
+    }
+    console.error("Appointment status update failed:", err);
+    return res.status(500).json({ success: false, error: "The appointment status could not be saved." });
+  } finally {
+    if (connection) connection.release();
   }
 });
 
