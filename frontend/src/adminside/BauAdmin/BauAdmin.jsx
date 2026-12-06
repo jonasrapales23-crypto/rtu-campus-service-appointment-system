@@ -265,7 +265,7 @@ export default function BauAdmin() {
                         </button>
                       )}
                       {!closedStatuses.includes(r.status) && (
-                        <button type="button" className="misu-btn small outline" onClick={() => updateStatus(r.id, "no-show")}>
+                        <button type="button" className="misu-btn small outline" onClick={() => updateStatus(r.id, "No-show")}>
                           No-show
                         </button>
                       )}
@@ -588,7 +588,7 @@ export default function BauAdmin() {
             <div className="misu-stats">
               <div><strong>{reportRows.length}</strong><span>Appointments ({timeframe})</span></div>
               <div className="green"><strong>{reportRows.filter(r => ["Claimed", "Served", "Done", "claimed"].includes(r.status)).length}</strong><span>Completed</span></div>
-              <div className="red"><strong>{reportRows.filter(r => r.status === "No-show" || r.status === "no-show").length}</strong><span>No-shows</span></div>
+              <div className="red"><strong>{reportRows.filter(r => r.status === "No-show" || r.status === "No-show").length}</strong><span>No-shows</span></div>
             </div>
 
             <div className="misu-columns">
@@ -676,7 +676,7 @@ export default function BauAdmin() {
           fields={[{ label: "Name", value: modal.row.student }, { label: "Student no.", value: modal.row.number }]} 
           officeLabel="BAU · Business Affairs" 
           onClose={() => setModal(null)} 
-          onComplete={status => updateStatus(modal.row.id, status === "Served" ? "claimed" : "no-show")} 
+          onComplete={status => updateStatus(modal.row.id, status === "Served" ? "Claimed" : "No-show")} 
         />
       )}
     </div>
